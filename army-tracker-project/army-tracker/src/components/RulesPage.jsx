@@ -6,6 +6,7 @@ import { stratagemsForDetachment } from "../lib/stratagems.js";
 import { factionAccent } from "../lib/catalog.js";
 import { AbilityText } from "./shared.jsx";
 import MissionsReference from "./MissionsReference.jsx";
+import DoctrineReference from "./DoctrineReference.jsx";
 import { StratagemRow, StratagemFilters, inPhase, inTurn } from "./StratagemsPanel.jsx";
 import KeywordDictionary from "./KeywordDictionary.jsx";
 
@@ -177,6 +178,7 @@ function StratagemList({ stratagems }) {
 const TABS = [
   { id: "play", label: "How to play" },
   { id: "detachments", label: "Detachments" },
+  { id: "doctrines", label: "Doctrines" },
   { id: "stratagems", label: "Stratagems" },
   { id: "missions", label: "Missions" },
   { id: "keywords", label: "Keywords" },
@@ -206,6 +208,7 @@ export default function RulesPage({ detachments = [], stratagems, armyFaction, c
       {tab === "detachments" && (
         <DetachmentList detachments={detachments} stratagems={stratagems} faction={shownFaction} factions={factions} setFaction={setFaction} />
       )}
+      {tab === "doctrines" && <DoctrineReference />}
       {tab === "stratagems" && <StratagemList stratagems={stratagems} />}
       {tab === "missions" && <MissionsReference />}
       {tab === "keywords" && <KeywordDictionary catalog={catalog} />}
