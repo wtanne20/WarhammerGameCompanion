@@ -48,21 +48,38 @@ export async function armyExportPayload(armyId) {
   };
 }
 
-export async function shareArmy(armyId) {
-  const payload = await armyExportPayload(armyId);
-  const json = JSON.stringify(payload, null, 2);
-  const fileName = `${slugify(payload.army.name)}.armytracker.json`;
+// Multi-army export for the selection-mode Share action. Same kind marker so
+// a single and a multi share are indistinguishable to the receiving app.
+export async function armiesExportPayload(armyIds) {
+  const armies = [];
+  for (const id of armyIds) {
+    const army = await loadArmy(id);
+    if (!army) continue;
+    armies.push({
+      name: army.name,
+      faction: army.faction,
+      icon: army.icon,
+      detachmentIds: army.detachmentIds,
+      detachmentId: army.detachmentId,
+      battleSize: army.battleSize,
+      units: (army.units || []).map(stripUnit),
+    });
+  }
+  if (armies.length === 0) throw new Error("No armies to share.");
+  return { kind: KIND, version: VERSION, armies };
+}
 
+async function shareArmiesFile(json, title, fileName) {
   if (Capacitor.isNativePlatform()) {
     const written = await Filesystem.writeFile({ path: fileName, data: json, directory: Directory.Cache, encoding: "utf8" });
-    await Share.share({ title: payload.army.name, dialogTitle: "Share army list", url: written.uri });
+    await Share.share({ title, dialogTitle: "Share army list", url: written.uri });
     return;
   }
 
   if (navigator.share) {
     const file = new File([json], fileName, { type: "application/json" });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      await navigator.share({ files: [file], title: payload.army.name });
+      await navigator.share({ files: [file], title });
       return;
     }
   }
@@ -78,6 +95,18 @@ export async function shareArmy(armyId) {
   URL.revokeObjectURL(url);
 }
 
+export async function shareArmy(armyId) {
+  const payload = await armyExportPayload(armyId);
+  await shareArmiesFile(JSON.stringify(payload, null, 2), payload.army.name, `${slugify(payload.army.name)}.armytracker.json`);
+}
+
+export async function shareArmies(armyIds) {
+  const payload = await armiesExportPayload(armyIds);
+  const n = payload.armies.length;
+  const title = n === 1 ? payload.armies[0].name : `${n} army lists`;
+  await shareArmiesFile(JSON.stringify(payload, null, 2), title, `army-tracker-${n}-armies.armytracker.json`);
+}
+
 export function parseArmyImport(text) {
   let payload;
   try {
@@ -85,21 +114,35 @@ export function parseArmyImport(text) {
   } catch {
     throw new Error("That doesn't look like a valid army file.");
   }
-  if (!payload || payload.kind !== KIND || !payload.army) {
+  if (!payload || payload.kind !== KIND) {
     throw new Error("That file isn't an Army Tracker export.");
   }
-  return payload.army;
+  // Single-army exports (the old format) and multi-army exports both use this
+  // kind marker; normalize to the multi shape so callers get one array either way.
+  if (payload.army) return [payload.army];
+  if (Array.isArray(payload.armies)) {
+    if (payload.armies.length === 0) throw new Error("That file has no armies in it.");
+    return payload.armies;
+  }
+  throw new Error("That file isn't an Army Tracker export.");
 }
 
+// Accepts one army object or an array (parseArmyImport always returns an
+// array) and returns the freshly-created armies as an array.
 export async function importArmy(armyData) {
-  const created = await createArmy(armyData.name, armyData.faction ?? null);
-  const units = (armyData.units || []).map((u) => ({ ...u, instId: uid() }));
-  // Photos live in their own per-instId storage key, not inline on the army
-  // record (see armies.js's saveArmy, which strips `photo` before writing)
-  // — so a freshly-generated instId needs its photo persisted separately,
-  // same as setPhoto() does for a photo taken/picked normally.
-  await Promise.all(units.filter((u) => u.photo).map((u) => setUnitPhoto(u.instId, u.photo)));
-  const army = { ...created, icon: armyData.icon, detachmentId: armyData.detachmentId, detachmentIds: armyData.detachmentIds, battleSize: armyData.battleSize, units };
-  await saveArmy(army);
-  return army;
+  const list = Array.isArray(armyData) ? armyData : [armyData];
+  const out = [];
+  for (const data of list) {
+    const created = await createArmy(data.name, data.faction ?? null);
+    const units = (data.units || []).map((u) => ({ ...u, instId: uid() }));
+    // Photos live in their own per-instId storage key, not inline on the army
+    // record (see armies.js's saveArmy, which strips `photo` before writing)
+    // — so a freshly-generated instId needs its photo persisted separately,
+    // same as setPhoto() does for a photo taken/picked normally.
+    await Promise.all(units.filter((u) => u.photo).map((u) => setUnitPhoto(u.instId, u.photo)));
+    const army = { ...created, icon: data.icon, detachmentId: data.detachmentId, detachmentIds: data.detachmentIds, battleSize: data.battleSize, units };
+    await saveArmy(army);
+    out.push(army);
+  }
+  return out;
 }

@@ -5,7 +5,7 @@ import { parseArmyImport } from "../lib/shareArmy.js";
 export default function ImportArmySheet({ onClose, onImport }) {
   const [pasting, setPasting] = useState(false);
   const [pasteText, setPasteText] = useState("");
-  const [preview, setPreview] = useState(null);
+  const [preview, setPreview] = useState(null); // array of army objects
   const [error, setError] = useState(null);
   const fileInputRef = useRef(null);
 
@@ -25,28 +25,34 @@ export default function ImportArmySheet({ onClose, onImport }) {
     handleParsed(await file.text());
   };
 
+  const count = preview?.length || 0;
+
   return (
     <div className="fixed inset-0 z-20 flex flex-col justify-end" style={{ background: "rgba(0,0,0,0.6)" }} onClick={onClose}>
       <div className="max-w-xl w-full mx-auto overflow-y-auto" style={{ background: "var(--wh-bg)", borderTop: "2px solid var(--wh-accent)", maxHeight: "85vh" }} onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between px-5 py-4">
-          <h2 className="font-display uppercase tracking-wide text-lg">Import army</h2>
+          <h2 className="font-display uppercase tracking-wide text-lg">Import army{count > 1 ? "s" : ""}</h2>
           <button onClick={onClose} className="p-1" style={{ color: "var(--wh-muted)" }}><X size={20} /></button>
         </div>
 
         {preview ? (
           <div className="px-4 pb-6">
-            <div className="px-4 py-3 mb-3" style={{ background: "var(--wh-surface)" }}>
-              <div className="font-display uppercase tracking-wide text-base">{preview.name}</div>
-              <div className="fs11 uppercase tracking-widest mt-1" style={{ color: "var(--wh-muted)" }}>
-                {preview.faction || "Unknown faction"} · {preview.units?.length || 0} unit{(preview.units?.length || 0) !== 1 ? "s" : ""}
-              </div>
+            <div className="space-y-2 mb-3">
+              {preview.map((a, i) => (
+                <div key={i} className="px-4 py-3" style={{ background: "var(--wh-surface)" }}>
+                  <div className="font-display uppercase tracking-wide text-base">{a.name}</div>
+                  <div className="fs11 uppercase tracking-widest mt-1" style={{ color: "var(--wh-muted)" }}>
+                    {a.faction || "Unknown faction"} · {a.units?.length || 0} unit{(a.units?.length || 0) !== 1 ? "s" : ""}
+                  </div>
+                </div>
+              ))}
             </div>
             <div className="flex gap-2">
               <button onClick={() => setPreview(null)} className="flex-1 flex items-center justify-center gap-2 py-3.5 fs11 uppercase tracking-widest active:opacity-70" style={{ background: "var(--wh-surface)", color: "var(--wh-muted)" }}>
                 <ArrowLeft size={16} /> Back
               </button>
               <button onClick={() => onImport(preview)} className="flex-1 py-3.5 font-display uppercase tracking-widest text-sm active:opacity-70" style={{ background: "var(--wh-accent)", color: "var(--wh-text)" }}>
-                Import
+                Import {count}
               </button>
             </div>
           </div>

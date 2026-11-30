@@ -4,14 +4,14 @@ import { Loader2, Shield, X } from "lucide-react";
 import { uid } from "./lib/id.js";
 import { fetchCatalog, armyPoints, refreshUnits, selectedWeapons, applyAttach, assignEnhancement, isEnhancementSelected, armyEnhancementPoints } from "./lib/catalog.js";
 import {
-  loadArmyIndex, createArmy, deleteArmy, loadArmy, saveArmy,
+  loadArmyIndex, createArmy, deleteArmy, duplicateArmies, loadArmy, saveArmy,
   setUnitPhoto, deleteUnitPhoto, getActiveArmyId, setActiveArmyId, refreshAllArmies,
 } from "./lib/armies.js";
 import { checkForDataUpdate } from "./lib/updateNotice.js";
 import { refreshDataFromRemote } from "./lib/remoteData.js";
 import { checkForAppUpdate, downloadAndInstallUpdate } from "./lib/appUpdate.js";
 import { THEME_CSS, loadTheme, saveTheme } from "./lib/theme.js";
-import { shareArmy, importArmy } from "./lib/shareArmy.js";
+import { shareArmies, importArmy } from "./lib/shareArmy.js";
 import { loadOwned, saveOwned, loadOwnedPhotos, setOwnedPhoto, deleteOwnedPhoto } from "./lib/collection.js";
 import { fetchDetachments, detachmentsForFaction, armyDetachmentIds, combineDetachments, isMatchedPlay } from "./lib/detachments.js";
 import { fetchStratagems } from "./lib/stratagems.js";
@@ -251,16 +251,18 @@ export default function App() {
     setCreatingArmy(false);
     setTab("units");
   };
-  const removeArmy = (id) => {
+  const handleDeleteArmies = (ids) => {
+    const n = ids.length;
     setConfirmDialog({
-      message: "Delete this army? This can't be undone.",
+      message: n === 1 ? "Delete this army? This can't be undone." : `Delete ${n} armies? This can't be undone.`,
       confirmLabel: "Delete",
       danger: true,
       onConfirm: async () => {
         setConfirmDialog(null);
-        await deleteArmy(id);
-        setArmies((prev) => prev.filter((a) => a.id !== id));
-        if (id === activeArmyId) {
+        for (const id of ids) await deleteArmy(id);
+        const removed = new Set(ids);
+        setArmies((prev) => prev.filter((a) => !removed.has(a.id)));
+        if (ids.includes(activeArmyId)) {
           setArmy(null);
           setActiveArmyIdState(null);
         }
@@ -268,18 +270,25 @@ export default function App() {
     });
   };
 
-  const handleShareArmy = async (id) => {
+  const handleShareArmies = async (ids) => {
     try {
-      await shareArmy(id);
+      await shareArmies(ids);
     } catch (err) {
-      console.error("Failed to share army", err);
+      console.error("Failed to share armies", err);
     }
+  };
+  const handleDuplicateArmies = async (ids) => {
+    const created = await duplicateArmies(ids);
+    setArmies((prev) => [
+      ...prev,
+      ...created.map((a) => ({ id: a.id, name: a.name, faction: a.faction, icon: a.icon, points: armyPoints(a), unitCount: a.units.length })),
+    ]);
   };
   const handleImportArmy = async (armyData) => {
     const created = await importArmy(armyData);
     setArmies((prev) => [
       ...prev,
-      { id: created.id, name: created.name, faction: created.faction, icon: created.icon, points: armyPoints(created), unitCount: created.units.length },
+      ...created.map((a) => ({ id: a.id, name: a.name, faction: a.faction, icon: a.icon, points: armyPoints(a), unitCount: a.units.length })),
     ]);
     setImportingArmy(false);
   };
@@ -527,8 +536,10 @@ export default function App() {
 
           {tab === "armies" && (
             <ArmyList armies={armies} meta={meta} activeArmyId={activeArmyId}
-              onSelect={openArmy} onCreate={() => setCreatingArmy(true)} onDelete={removeArmy}
-              onShare={handleShareArmy} onImport={() => setImportingArmy(true)} />
+              onSelect={openArmy} onCreate={() => setCreatingArmy(true)}
+              onDelete={(ids) => handleDeleteArmies(ids)}
+              onDuplicate={(ids) => handleDuplicateArmies(ids)}
+              onShare={(ids) => handleShareArmies(ids)} onImport={() => setImportingArmy(true)} />
           )}
 
           {tab === "units" && (

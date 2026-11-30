@@ -63,6 +63,40 @@ export async function createArmy(name, faction) {
   return army;
 }
 
+// Make a fresh copy of an army (new id, new per-unit instIds). Session state
+// (wounds/effects/attachments) is dropped like shareArmy's stripUnit, and the
+// leader/support attachment ids are remapped onto the copy's new instIds so
+// the duplicate's squads stay intact.
+export async function duplicateArmy(id) {
+  const army = await loadArmy(id);
+  if (!army) return null;
+  const idMap = {};
+  const units = (army.units || []).map((u) => {
+    const newId = uid();
+    idMap[u.instId] = newId;
+    const { woundsRemaining, customEffects, leaderInstId, supportInstId, ...rest } = u;
+    return { ...rest, instId: newId };
+  });
+  (army.units || []).forEach((orig, i) => {
+    const copy = units[i];
+    if (!copy) return;
+    if (orig.leaderInstId && idMap[orig.leaderInstId]) copy.leaderInstId = idMap[orig.leaderInstId];
+    if (orig.supportInstId && idMap[orig.supportInstId]) copy.supportInstId = idMap[orig.supportInstId];
+  });
+  const copy = { ...army, id: uid(), name: `${army.name} (Copy)`, units };
+  await saveArmy(copy);
+  return copy;
+}
+
+export async function duplicateArmies(ids) {
+  const out = [];
+  for (const id of ids) {
+    const c = await duplicateArmy(id);
+    if (c) out.push(c);
+  }
+  return out;
+}
+
 export async function deleteArmy(id) {
   const army = await loadArmy(id);
   const index = (await loadArmyIndex()).filter((a) => a.id !== id);
