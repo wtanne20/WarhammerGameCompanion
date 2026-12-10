@@ -174,8 +174,33 @@ export async function setActiveArmyId(id) {
   } catch { /* best effort */ }
 }
 
+// localStorage is a shared ~5MB budget: one oversized photo can push it over
+// and make set() throw. Retry once with a smaller/recompressed copy before
+// giving up, so the photo usually still lands. Returns true if stored.
+async function setPhotoWithRetry(key, dataUrl) {
+  try {
+    await window.storage.set(key, dataUrl);
+    return true;
+  } catch (err) {
+    // Not a quota error? Nothing sensible to retry with — report and bail.
+    if (!/quota|storage/i.test(String(err && err.name))) {
+      console.error("Photo save failed", err);
+      return false;
+    }
+    try {
+      const { compressImage } = await import("./image.js");
+      const smaller = await compressImage(await (await fetch(dataUrl)).blob(), 400, 0.7);
+      await window.storage.set(key, smaller);
+      return true;
+    } catch (err2) {
+      console.error("Photo save failed even after recompressing", err2);
+      return false;
+    }
+  }
+}
+
 export async function setUnitPhoto(instId, dataUrl) {
-  await window.storage.set(photoKey(instId), dataUrl);
+  return setPhotoWithRetry(photoKey(instId), dataUrl);
 }
 
 export async function deleteUnitPhoto(instId) {

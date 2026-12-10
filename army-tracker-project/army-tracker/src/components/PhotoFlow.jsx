@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { Loader2, ImageOff } from "lucide-react";
 import { compressImage } from "../lib/image.js";
 import { useCloseOnBack } from "../lib/useCloseOnBack.js";
 import PhotoSourceSheet from "./PhotoSourceSheet.jsx";
@@ -17,6 +17,9 @@ export default function PhotoFlow({ unitName, onPick, onDone }) {
   const cameraRef = useRef(null);
   const libraryRef = useRef(null);
   const [busy, setBusy] = useState(false);
+  // Set when a picked file can't be read/compressed (e.g. an unsupported or
+  // corrupt image), so the failure is surfaced instead of saving nothing.
+  const [error, setError] = useState(null);
   // "source" (take/library/online/url chooser), "search" (online image
   // search), or "url" (paste an image URL). Starts at "source" so mounting
   // the flow opens it.
@@ -35,7 +38,8 @@ export default function PhotoFlow({ unitName, onPick, onDone }) {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
     e.target.value = "";
-    try { await commit(await compressImage(file)); } catch { /* bad file */ }
+    try { await commit(await compressImage(file)); }
+    catch (err) { setError(err?.message || "Couldn't read that image."); }
   };
 
   return (
@@ -61,6 +65,13 @@ export default function PhotoFlow({ unitName, onPick, onDone }) {
       {busy && (
         <div className="flex items-center justify-center gap-2 py-2 fs11 uppercase tracking-widest" style={{ color: "var(--wh-muted)" }}>
           <Loader2 size={14} className="animate-spin" /> Saving photo…
+        </div>
+      )}
+
+      {error && (
+        <div className="flex items-center justify-center gap-2 px-4 py-3 text-center fs11" style={{ color: "#E8B4B4" }}>
+          <ImageOff size={14} className="shrink-0" />
+          {error} — try a different photo.
         </div>
       )}
     </>

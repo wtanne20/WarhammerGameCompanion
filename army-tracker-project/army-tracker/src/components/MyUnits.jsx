@@ -1,9 +1,43 @@
 import { useState, useMemo } from "react";
-import { Search, X, Minus, Plus, Camera } from "lucide-react";
+import { Search, X, Minus, Plus, Camera, ImageOff } from "lucide-react";
 import { factionAccent } from "../lib/catalog.js";
 import PhotoFlow from "./PhotoFlow.jsx";
 
 const RESULT_CAP = 100;
+
+// The 44px photo slot in a My Units row. hasPhoto drives the slot's look;
+// photoFailed covers a stored data URL that no longer decodes, so the slot
+// shows a neutral ImageOff icon instead of the browser's broken-image glyph.
+function PhotoThumb({ unit, photo, photoFailed, onPick, onRemove, onError }) {
+  const hasPhoto = !!photo;
+  return (
+    <>
+      <button onClick={onPick} title={hasPhoto ? "Change photo" : "Add photo"}
+        className="absolute inset-0 overflow-hidden active:opacity-80 flex items-center justify-center"
+        style={{ background: hasPhoto && !photoFailed ? "var(--wh-surface-alt)" : factionAccent(unit.faction) }}>
+        {hasPhoto && !photoFailed
+          ? <img src={photo} alt="" className="absolute inset-0 w-full h-full object-cover" onError={onError} />
+          : photoFailed
+            ? <ImageOff size={18} style={{ color: "rgba(232,226,212,0.75)" }} />
+            : <Camera size={18} style={{ color: "rgba(232,226,212,0.75)" }} />}
+      </button>
+      {hasPhoto && (
+        <button onClick={onRemove} title="Remove photo"
+          className="absolute -top-1 -right-1 flex items-center justify-center rounded-full active:opacity-60"
+          style={{ width: 16, height: 16, background: "#3A1414", color: "#E8B4B4", border: "1px solid var(--wh-bg)" }}>
+          <X size={10} />
+        </button>
+      )}
+      {hasPhoto && (
+        <button onClick={onRemove} title="Remove photo"
+          className="absolute -top-1 -right-1 flex items-center justify-center rounded-full active:opacity-60"
+          style={{ width: 16, height: 16, background: "#3A1414", color: "#E8B4B4", border: "1px solid var(--wh-bg)" }}>
+          <X size={10} />
+        </button>
+      )}
+    </>
+  );
+}
 
 function QtyStepper({ qty, accent, onChange }) {
   return (
@@ -27,6 +61,7 @@ export default function MyUnits({ catalog, owned, onSetQty, photos = new Map(), 
   const [q, setQ] = useState("");
   const query = q.trim().toLowerCase();
   const [photoUnit, setPhotoUnit] = useState(null); // catalogId whose photo flow is open
+  const [failedPhotos, setFailedPhotos] = useState(() => new Set()); // owned-photo data URLs that failed to load
 
   const totalOwned = useMemo(() => [...owned.values()].reduce((s, n) => s + n, 0), [owned]);
 
@@ -88,20 +123,9 @@ export default function MyUnits({ catalog, owned, onSetQty, photos = new Map(), 
                     "owned" list); search results show a plain thumbnail slot. */}
                 {!query && (
                   <div className="relative shrink-0" style={{ width: 44, height: 44 }}>
-                    <button onClick={() => setPhotoUnit(c.id)} title={hasPhoto ? "Change photo" : "Add photo"}
-                      className="absolute inset-0 overflow-hidden active:opacity-80 flex items-center justify-center"
-                      style={{ background: hasPhoto ? "var(--wh-surface-alt)" : accent }}>
-                      {hasPhoto
-                        ? <img src={photos.get(c.id)} alt="" className="absolute inset-0 w-full h-full object-cover" />
-                        : <Camera size={18} style={{ color: "rgba(232,226,212,0.75)" }} />}
-                    </button>
-                    {hasPhoto && (
-                      <button onClick={() => onSetPhoto(c.id, null)} title="Remove photo"
-                        className="absolute -top-1 -right-1 flex items-center justify-center rounded-full active:opacity-60"
-                        style={{ width: 16, height: 16, background: "#3A1414", color: "#E8B4B4", border: "1px solid var(--wh-bg)" }}>
-                        <X size={10} />
-                      </button>
-                    )}
+                    <PhotoThumb unit={c} photo={photos.get(c.id)} photoFailed={failedPhotos.has(c.id)}
+                      onPick={() => setPhotoUnit(c.id)} onRemove={() => onSetPhoto(c.id, null)}
+                      onError={() => setFailedPhotos((prev) => new Set(prev).add(c.id))} />
                   </div>
                 )}
                 <div className="min-w-0 flex-1">

@@ -132,6 +132,16 @@ export function Placeholder({ unit, big }) {
   );
 }
 
+// A unit's photo, with a fallback: if the stored data URL fails to load (or
+// is missing), show the faction Placeholder instead of the browser's
+// broken-image glyph. Used wherever unit.photo renders (roster tiles and
+// datasheet banners) so both stay consistent.
+export function UnitPhoto({ unit, big = false }) {
+  const [failed, setFailed] = useState(false);
+  if (!unit.photo || failed) return <Placeholder unit={unit} big={big} />;
+  return <img src={unit.photo} alt={unit.name} className="absolute inset-0 w-full h-full object-cover" onError={() => setFailed(true)} />;
+}
+
 export function SectionLabel({ children, icon, accent }) {
   return (
     <div className="flex items-center gap-2">
@@ -343,9 +353,7 @@ export function UnitTile({ unit, armyUnits = [], selected = false, editing = fal
         style={destroyed ? { opacity: 0.55 } : undefined}>
         <div style={{ width: 4, background: selected ? "var(--wh-accent)" : accent, flexShrink: 0 }} />
         <div className="relative shrink-0 overflow-hidden" style={{ width: 72, filter: destroyed ? "grayscale(1)" : undefined }}>
-          {unit.photo ? (
-            <img src={unit.photo} alt={unit.name} className="absolute inset-0 w-full h-full object-cover" />
-          ) : (<Placeholder unit={unit} />)}
+          <UnitPhoto unit={unit} />
         </div>
         <div className="flex-1 min-w-0 px-3 py-2">
           <div className="flex items-start justify-between gap-2">

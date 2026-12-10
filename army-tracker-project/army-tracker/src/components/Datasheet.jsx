@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ChevronLeft, Trash2, Shield, Swords, Camera, Check, SlidersHorizontal } from "lucide-react";
 import { factionAccent, unitPoints, compositionOption, selectedWeapons } from "../lib/catalog.js";
 import { showRule, coreAbilityRule, lookupRule } from "../lib/rules.js";
-import { Placeholder, SectionLabel, WeaponTable, ProfileStats, WoundTracker, AbilityText, RuleTerm } from "./shared.jsx";
+import { Placeholder, UnitPhoto, SectionLabel, WeaponTable, ProfileStats, WoundTracker, AbilityText, RuleTerm } from "./shared.jsx";
 import EffectsPanel from "./EffectsPanel.jsx";
 import PhotoFlow from "./PhotoFlow.jsx";
 
@@ -89,9 +89,7 @@ export default function Datasheet({
       </header>
 
       <div className="relative w-full overflow-hidden" style={{ background: "var(--wh-surface)", aspectRatio: "16 / 7" }}>
-        {unit.photo ? (
-          <img src={unit.photo} alt={unit.name} className="absolute inset-0 w-full h-full object-cover" />
-        ) : (<Placeholder unit={unit} big />)}
+        <UnitPhoto unit={unit} big />
         <button onClick={() => setPhotoOpen(true)}
           className="absolute flex items-center gap-1.5 font-display uppercase tracking-widest fs11 active:opacity-80"
           style={{ bottom: 12, right: 12, padding: "8px 12px", background: "rgba(15,17,21,0.85)", color: "var(--wh-text)" }}>

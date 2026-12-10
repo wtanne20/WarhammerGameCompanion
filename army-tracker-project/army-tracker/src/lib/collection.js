@@ -44,7 +44,13 @@ export async function getOwnedPhoto(catalogId) {
 }
 
 export async function setOwnedPhoto(catalogId, dataUrl) {
-  await window.storage.set(ownedPhotoKey(catalogId), dataUrl);
+  try {
+    await window.storage.set(ownedPhotoKey(catalogId), dataUrl);
+  } catch (err) {
+    // localStorage is a shared ~5MB budget; a full disk means the photo
+    // doesn't land. Report it rather than failing silently.
+    console.error(`Owned photo save failed for ${catalogId}`, err);
+  }
 }
 
 export async function deleteOwnedPhoto(catalogId) {
