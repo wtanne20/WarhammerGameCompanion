@@ -189,7 +189,16 @@ async function setPhotoWithRetry(key, dataUrl) {
     }
     try {
       const { compressImage } = await import("./image.js");
-      const smaller = await compressImage(await (await fetch(dataUrl)).blob(), 400, 0.7);
+      // Decode the data URL by hand: fetch() on a data: URL is unreliable in
+      // some WebViews (the Capacitor Android WebView rejects it with "URL
+      // scheme \"data\" is not supported"), which would send every quota
+      // retry down the catch and save nothing.
+      const comma = dataUrl.indexOf(",");
+      const meta = dataUrl.slice(0, comma);
+      const blob = meta.includes(";base64")
+        ? b64ToBlob(dataUrl.slice(comma + 1), meta.slice(5, meta.indexOf(";")))
+        : new Blob([decodeURIComponent(dataUrl.slice(comma + 1))], { type: meta.slice(5) });
+      const smaller = await compressImage(blob, 400, 0.7);
       await window.storage.set(key, smaller);
       return true;
     } catch (err2) {
@@ -197,6 +206,13 @@ async function setPhotoWithRetry(key, dataUrl) {
       return false;
     }
   }
+}
+
+function b64ToBlob(b64, type) {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes], { type });
 }
 
 export async function setUnitPhoto(instId, dataUrl) {
