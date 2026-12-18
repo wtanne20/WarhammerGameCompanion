@@ -29,6 +29,7 @@ const FILES = {
   detachments: "detachments.json",
   stratagems: "stratagems.json",
   dispositions: "dispositions.json",
+  layouts: "layouts.json",
 };
 
 async function readCache(key) {
@@ -99,6 +100,60 @@ async function fetchRemoteJson(fileName) {
   return res.json();
 }
 
+// --- layout PNGs (Wahapedia terrain images) ---------------------------
+// The Maps tab's official layout PNGs, cached in a 'maps' directory under
+// Directory.Data so they work offline on native. A small manifest
+// (maps/index.json: filename -> size) records what's already cached; only
+// missing/size-mismatched files are re-downloaded from REMOTE_BASE. Entirely
+// best-effort — every failure just means the Maps tab falls back to its SVG
+// rendering or shows the image on next open.
+
+const MAPS_DIR = "maps";
+
+async function readMapsManifest() {
+  try {
+    const res = await Filesystem.readFile({ path: `${MAPS_DIR}/index.json`, directory: Directory.Data, encoding: "utf8" });
+    return JSON.parse(res.data);
+  } catch {
+    return {};
+  }
+}
+
+async function downloadLayoutImages() {
+  const layoutsRes = await fetch(withBase("/data/layouts.json"));
+  if (!layoutsRes.ok) throw new Error("Failed to load bundled layouts.json");
+  const images = (await layoutsRes.json()).layouts
+    .filter((l) => l.image)
+    .map((l) => ({ name: l.image.replace(/^images\/layouts\//, ""), size: null }));
+  if (!images.length) return;
+
+  const manifest = await readMapsManifest();
+  const stale = images.filter((f) => !manifest[f.name]);
+  if (!stale.length) return;
+
+  for (const f of stale) {
+    const res = await fetch(`${REMOTE_BASE}/images/layouts/${f.name}`);
+    if (!res.ok) throw new Error(`Remote fetch failed for ${f.name}`);
+    const blob = await res.blob();
+    f.size = blob.size;
+    await Filesystem.writeFile({ path: `${MAPS_DIR}/${f.name}`, data: await fileToBase64(blob), directory: Directory.Data, recursive: true });
+  }
+  await Filesystem.writeFile({
+    path: `${MAPS_DIR}/index.json`,
+    data: JSON.stringify({ ...manifest, ...Object.fromEntries(stale.map((f) => [f.name, f.size])) }),
+    directory: Directory.Data, recursive: true,
+  });
+}
+
+function fileToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",")[1]);
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+}
+
 // Checks whether the live GitHub Pages data is newer than `currentMeta`; if
 // so, pulls it all down, caches it (so fetchCatalog()/etc. pick it up via
 // getCachedRemote() from here on), and returns the fresh meta for the
@@ -124,6 +179,9 @@ export async function refreshDataFromRemote(currentMeta) {
     for (const [key, value] of entries) await writeCache(key, value);
     await writeCache("meta", remoteMeta);
     cacheUsable = null;
+    // Layout PNGs for offline use — after the data files, and best-effort:
+    // a failed image download shouldn't discard the fresh data above.
+    try { await downloadLayoutImages(); } catch { /* best effort */ }
     return remoteMeta;
   } catch {
     return null;

@@ -1,10 +1,18 @@
 {
   "source": "40kdc-data (stats/points/weapons) + wahapedia.ru/wh40k11ed (rules text)",
+<<<<<<< HEAD
   "lastUpdate": "2026-12-14 19:17:18",
   "syncedAt": "2026-12-15T00:19:49.088Z",
   "unitCount": 1366,
   "unitCount40kdc": 1013,
   "unitCountWahapediaFallback": 353,
+=======
+  "lastUpdate": "2026-12-15 11:53:37",
+  "syncedAt": "2026-12-18T17:19:44.933Z",
+  "unitCount": 1453,
+  "unitCount40kdc": 1090,
+  "unitCountWahapediaFallback": 363,
+>>>>>>> 0776774 (feat: Maps tab with zoomable map preview images)
   "statsSource": "wahapedia",
-  "unitsWithWahapediaNumbers": 1007
+  "unitsWithWahapediaNumbers": 972
 }

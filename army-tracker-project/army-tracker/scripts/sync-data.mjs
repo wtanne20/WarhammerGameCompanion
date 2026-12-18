@@ -29,6 +29,7 @@ import { Dataset } from "@alpaca-software/40kdc-data";
 
 const BASE = "https://wahapedia.ru/wh40k11ed";
 const OUT_DIR = new URL("../public/data/", import.meta.url);
+const IMAGES_OUT_DIR = new URL("../public/images/layouts/", import.meta.url);
 
 const FILES = [
   "Datasheets",
@@ -475,6 +476,149 @@ function build40kdcCatalog(ds, wahapediaCatalog, preferWahapediaNumbers) {
   return { catalog, numbersFromWahapedia };
 }
 
+// --- layouts.json side -------------------------------------------------
+
+// Coordinates are board inches; rounding to 2 decimals keeps the emitted
+// file small without visibly moving any vertex.
+const round2 = (n) => Math.round(n * 100) / 100;
+const roundPoint = ({ x, y }) => ({ x: round2(x), y: round2(y) });
+
+// The 40kdc standard board extents — TerrainLayout.board is absent for every
+// normal layout and only set for one-off boards (e.g. the KOTC colosseum).
+const DEFAULT_BOARD = { width: 60, height: 44 };
+
+// Wahapedia terrain-layout PNGs from jorgenbraseth/40k-game-tracker's
+// public/images/layouts/. Filename mapping: the matchup id's disposition
+// slugs with hyphens stripped ("priority-assets" -> "priorityassets"),
+// joined by "-vs-", plus the variant letter (1/2/3 -> a/b/c) — e.g.
+// take-and-hold-vs-take-and-hold + variant 1 ->
+// takeandhold-vs-takeandhold-a.png. Layouts with no matchup or variant
+// (the KOTC colosseum) have no PNG and fall back to the SVG rendering.
+const LAYOUT_IMAGE_BASE = "https://raw.githubusercontent.com/jorgenbraseth/40k-game-tracker/main/public/images/layouts";
+
+async function listLayoutImageFiles() {
+  const res = await fetch("https://api.github.com/repos/jorgenbraseth/40k-game-tracker/contents/public/images/layouts");
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return (await res.json()).filter((f) => f.name.endsWith(".png")).map((f) => f.name);
+}
+
+// The upstream repo's slug convention changed at some point (e.g.
+// "disruption-vs-takeandhold-a.png" where layouts.json still says
+// "takeandhold-vs-disruption-a.png"), so a layout's path is resolved by
+// checking the upstream file list both ways: exact name first, then the
+// same two hyphen-free slugs in reverse order.
+function resolveImageFile(layout, available) {
+  if (!layout.mission_matchup_id || !layout.variant) return null;
+  const slug = (id) => id.replace(/-/g, "");
+  const [d, o] = layout.mission_matchup_id.split("-vs-");
+  const letter = ["a", "b", "c"][layout.variant - 1];
+  if (!d || !o || !letter) return null;
+  const exact = `${slug(d)}-vs-${slug(o)}-${letter}.png`;
+  if (available.includes(exact)) return exact;
+  const flipped = `${slug(o)}-vs-${slug(d)}-${letter}.png`;
+  return available.includes(flipped) ? flipped : null;
+}
+
+// Carries the PNGs into public/images/layouts/ so the GitHub Pages deploy
+// serves them next to layouts.json (withBase('images/layouts/...')). The
+// app's own offline cache (src/lib/remoteData.js) pulls from the same raw
+// URLs. Best-effort: a failed download just leaves that layout on its SVG
+// fallback rather than breaking the whole sync.
+async function fetchLayoutImages(layouts) {
+  await mkdir(IMAGES_OUT_DIR, { recursive: true });
+  const available = await listLayoutImageFiles();
+  const files = {}; // layout id -> PNG filename (only ones that downloaded)
+  for (const layout of layouts) {
+    const file = resolveImageFile(layout, available);
+    if (!file || files[layout.id]) continue;
+    try {
+      const res = await fetch(`${LAYOUT_IMAGE_BASE}/${file}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      await writeFile(new URL(file, IMAGES_OUT_DIR), Buffer.from(await res.arrayBuffer()));
+      files[layout.id] = file;
+    } catch (err) {
+      console.warn(`Layout image ${file} not fetched (${err.message}); ${layout.name} keeps its SVG fallback.`);
+    }
+  }
+  return files;
+}
+
+function buildLayoutsData(ds, layoutImages) {
+  const layouts = ds.terrainLayouts.all.map((layout) => {
+    // The geometry resolver drops the gameplay metadata (objective info,
+    // terrain flag); pair resolved pieces back to their raw layout pieces by
+    // id first, then name, so each emitted piece carries both. Composed
+    // features (emitted from area templates) have no raw counterpart and
+    // simply get no metadata merge.
+    const rawById = new Map();
+    const rawByName = new Map();
+    for (const p of layout.pieces || []) {
+      if (p.id) rawById.set(p.id, p);
+      if (p.name && !rawByName.has(p.name)) rawByName.set(p.name, p);
+    }
+    const pieces = ds.resolveTerrain(layout).map((piece) => {
+      const raw = (piece.id && rawById.get(piece.id)) || (piece.name && rawByName.get(piece.name)) || null;
+      const out = {
+        id: piece.id ?? null,
+        name: piece.name ?? null,
+        piece_type: piece.piece_type,
+        floor: piece.floor,
+        vertices: piece.vertices.map(roundPoint),
+      };
+      if (piece.walls?.length) {
+        out.walls = piece.walls.map((w) => ({
+          points: w.points.map(roundPoint),
+          thickness: w.thickness ?? null,
+        }));
+      }
+      if (piece.has_roof != null) out.has_roof = piece.has_roof;
+      if (piece.terrain_category) out.terrain_category = piece.terrain_category;
+      if (raw) {
+        // `terrain` absent means true on the data side; only meaningful for
+        // areas, but harmless to carry for features too.
+        out.terrain = raw.terrain !== false;
+        if (raw.is_objective || raw.objective_role) {
+          out.is_objective = true;
+          out.objective_role = raw.objective_role ?? null;
+          const obj = raw.objective || {};
+          out.objective = {
+            position: obj.position ? roundPoint(obj.position) : null,
+            control_range_inches: obj.control_range_inches ?? null,
+          };
+        }
+        if (raw.link_group) out.link_group = raw.link_group;
+      }
+      return out;
+    });
+    return {
+      id: layout.id,
+      name: layout.name,
+      mission_matchup_id: layout.mission_matchup_id ?? null,
+      variant: layout.variant ?? null,
+      deployment_pattern_id: layout.deployment_pattern_id ?? null,
+      image: layoutImages[layout.id] ? `images/layouts/${layoutImages[layout.id]}` : null,
+      board: layout.board
+        ? { width: layout.board.width, height: layout.board.height }
+        : DEFAULT_BOARD,
+      pieces,
+    };
+  });
+
+  const patterns = ds.deploymentPatterns.all.map((p) => ({
+    id: p.id,
+    name: p.name,
+    zones: (p.zones || []).map((z) => ({
+      player: z.player,
+      name: z.name ?? null,
+      shape: z.shape,
+      position: roundPoint(z.position),
+      color: z.color ?? null,
+    })),
+  }));
+
+  return { layouts, patterns };
+}
+
 // Publish time of the installed 40kdc-data release, from the npm registry
 // (the dataset itself carries no date). Null if the lookup fails, in which
 // case 40kdc's numbers keep winning as before.
@@ -670,6 +814,9 @@ async function main() {
     JSON.stringify({ core: coreStratagems, byDetachment: stratagemsByDetachment })
   );
   await writeFile(new URL("dispositions.json", OUT_DIR), JSON.stringify(dispositionData));
+
+  const layoutsData = buildLayoutsData(ds, await fetchLayoutImages(ds.terrainLayouts.all));
+  await writeFile(new URL("layouts.json", OUT_DIR), JSON.stringify(layoutsData));
   await writeFile(
     new URL("meta.json", OUT_DIR),
     JSON.stringify(
@@ -692,6 +839,9 @@ async function main() {
   console.log(`Wrote ${detachments.length} detachments to public/data/detachments.json (${freshenedEnhancements} enhancement costs freshened from 40kdc-data)`);
   console.log(`Wrote ${coreStratagems.length} core + ${Object.keys(stratagemsByDetachment).length} detachments' stratagems to public/data/stratagems.json (${freshenedStratagems} CP costs freshened from 40kdc-data)`);
   console.log(`Wrote ${dispositionData.dispositions.length} dispositions, ${dispositionData.missions.length} missions, ${dispositionData.cards.length} mission cards to public/data/dispositions.json`);
+  console.log(`Wrote ${layoutsData.layouts.length} terrain layouts + ${layoutsData.patterns.length} deployment patterns to public/data/layouts.json`);
+  const withImages = layoutsData.layouts.filter((l) => l.image).length;
+  console.log(`Carried ${withImages} layout PNGs into public/images/layouts/ (${layoutsData.layouts.length - withImages} layouts keep their SVG fallback)`);
 }
 
 main().catch((err) => {
