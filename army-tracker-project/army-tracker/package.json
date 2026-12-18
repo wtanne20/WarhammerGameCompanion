@@ -1,7 +1,7 @@
 {
   "name": "warhammer-army-tracker",
   "private": true,
-  "version": "0.2.1",
+  "version": "0.3.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -13,7 +13,7 @@
     "cap:build": "vite build --base=/ && npx cap sync android"
   },
   "dependencies": {
-    "@alpaca-software/40kdc-data": "^1.4.5",
+    "@alpaca-software/40kdc-data": "^1.5.5",
     "@capacitor-community/file-opener": "^8.0.1",
     "@capacitor/android": "^8.5.0",
     "@capacitor/app": "^8.1.1",

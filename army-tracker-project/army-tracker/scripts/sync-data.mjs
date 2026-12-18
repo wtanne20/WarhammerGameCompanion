@@ -793,7 +793,7 @@ async function main() {
     if (!kdcDet) continue;
 
     const kdcEnhByName = new Map(
-      kdcDet.enhancement_ids.map((id) => ds.enhancements.get(id)).filter(Boolean).map((e) => [normalizeName(e.name), e])
+      (kdcDet.enhancement_ids || []).map((id) => ds.enhancements.get(id)).filter(Boolean).map((e) => [normalizeName(e.name), e])
     );
     for (const e of detachment.enhancements) {
       const match = kdcEnhByName.get(normalizeName(e.name));
@@ -801,7 +801,7 @@ async function main() {
     }
 
     const kdcStratByName = new Map(
-      kdcDet.stratagem_ids.map((id) => ds.stratagems.get(id)).filter(Boolean).map((s) => [normalizeName(s.name), s])
+      (kdcDet.stratagem_ids || []).map((id) => ds.stratagems.get(id)).filter(Boolean).map((s) => [normalizeName(s.name), s])
     );
     for (const s of stratagemsByDetachment[detachment.id] || []) {
       const match = kdcStratByName.get(normalizeName(s.name));
