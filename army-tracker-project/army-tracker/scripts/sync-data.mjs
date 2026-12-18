@@ -476,6 +476,212 @@ function build40kdcCatalog(ds, wahapediaCatalog, preferWahapediaNumbers) {
   return { catalog, numbersFromWahapedia };
 }
 
+// --- mission-deck-2026-27 primary card text side ------------------------
+
+// Wahapedia's "Mission Deck 2026-27" page embeds all 25 primary mission
+// cards as HTML strings in a `var ContentPM = [...]` array on the page —
+// each with its flavour text and one or more scoring blocks (header bar,
+// WHEN line, condition prose with bold keywords, VP value, optional
+// CUMULATIVE marker). Fetched here so dispositions.json's primary cards
+// carry the exact printed wording alongside 40kdc-data's structured
+// `awards` (which stay untouched).
+const MISSION_DECK_URL = `${BASE}/the-rules/mission-deck-2026-27/`;
+
+// Strips the card-level markup, leaving each scoring block's raw inner HTML.
+function cardBodyHtml(cardHtml) {
+  const start = cardHtml.indexOf('<div class="ca7Body">');
+  const end = cardHtml.indexOf('<div class="ca7Fd">');
+  if (start === -1 || end === -1) return "";
+  return cardHtml.slice(start + '<div class="ca7Body">'.length, end);
+}
+
+// Converts one scoring block's inner HTML into a plain-text fragment with
+// **bold** markers: <b>…</b> → **…**, links/tooltips collapsed to their text,
+// OR / + alternatives joined onto their own lines.
+function pmScoreText(html) {
+  return html
+    .replace(/<b><b>/g, "<b>")
+    .replace(/<\/b><\/b>/g, "</b>")
+    .replace(/<b>/g, "**")
+    .replace(/<\/b>/g, "**")
+    .replace(/<span class="caPmPlus">\+<\/span>/g, "\n+")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+    // A missing space before a bold marker ("excluding your** home objective**")
+    // comes from the card HTML's own whitespace; restore it.
+    .replace(/\B\*\*/g, " **")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n+/g, "\n")
+    .trim();
+}
+
+// The condition prose of one score div: the first <span> that isn't a
+// marker/VP span. Its end is found by matching </span> tags rather than
+// taking the first one, because the prose nests spans (tooltips) whose own
+// closers would otherwise cut the sentence short ("…terrain area were "…).
+function pmConditionText(scoreHtml) {
+  const start = scoreHtml.match(/<span(?![^>]*class="caPm(?:Or|Plus|VP|VPCol|Cumul)")/);
+  if (!start) return null;
+  let pos = start.index + start[0].length - 1; // at the opening '>'
+  let depth = 1;
+  while (depth > 0) {
+    const nextOpen = scoreHtml.indexOf("<span", pos + 1);
+    const nextClose = scoreHtml.indexOf("</span>", pos + 1);
+    if (nextClose === -1) return null;
+    if (nextOpen !== -1 && nextOpen < nextClose) { depth++; pos = nextOpen + 5; }
+    else { depth--; pos = nextClose; }
+  }
+  const end = scoreHtml.indexOf("</span>", pos);
+  let text = pmScoreText(scoreHtml.slice(start.index, end + 7));
+  if (/class="caPmOr"/.test(scoreHtml)) text = `OR ${text}`;
+  return text;
+}
+
+// Merges adjacent **…** runs (e.g. "**destroyed** this turn by a friendly
+// unit that was within range of one or more **objectives**." — each bold
+// keyword on its own) into single runs separated by ", " where they read as
+// a list ("**terrain area** and **trapped**" joins with " and ").
+function mergeBoldRuns(text) {
+  let merged = text;
+  for (let i = 0; i < 5; i++) {
+    const next = merged.replace(
+      /(\*\*[^*]+\*\*)( +)(and |or )?(?=\*\*)/g,
+      (_, b1, sep, conj) => (conj ? `${b1}${sep}${conj}` : `${b1}, `)
+    );
+    if (next === merged) break;
+    merged = next;
+  }
+  return merged;
+}
+
+// Parses one scoring block: header bar, WHEN line(s) and its score lines.
+function parsePmBlock(blockHtml) {
+  const header = blockHtml.match(/<div class="caPmHdr">([^<]+)<\/div>/)?.[1] || null;
+  // A block can hold several WHEN + score pairs (e.g. "SECOND BATTLE ROUND
+  // ONWARDS" with an end-of-Command-phase line followed by an end-of-turn
+  // line); each pair is one scoring entry, so the block splits into sections.
+  const whenParts = blockHtml.split('<div class="caPmWhen">').slice(1);
+  const sections = [];
+  for (const part of whenParts) {
+    const whenHtml = part.slice(0, part.indexOf("</div>"));
+    const when = pmScoreText(whenHtml).replace(/^\*\*WHEN:\*\*\s*/, "") || null;
+    const scoreParts = part.split('<div class="caPmScore">').slice(1);
+    const lines = [];
+    for (const sp of scoreParts) {
+      const vpCol = sp.match(/<span class="caPmVPCol">([\s\S]*?)<\/span><\/span>/)?.[1];
+      const plain = sp.includes('class="caPmVPCol"') ? sp.slice(0, sp.indexOf('<span class="caPmVPCol">')) : sp;
+      // The VP value sits in the condition part ("3VP") or, for cumulative
+      // bonus lines, inside the caPmVPCol wrapper ("+2VP").
+      const vpMatch = (plain + (vpCol || "")).match(/<span class="caPmVP">([^<]+)<\/span>/);
+      if (!vpMatch) continue;
+      let vp = vpMatch[1].trim();
+      // The printed "+" lives in a caPmPlus span before the condition; keep
+      // it attached to the VP value ("+2VP") so the cumulative bonus reads
+      // as printed on the card.
+      if (/class="caPmPlus"/.test(plain) && !vp.startsWith("+")) vp = `+${vp}`;
+      const cumulative = Boolean(vpCol && /caPmCumul/.test(vpCol));
+      let text = pmConditionText(plain);
+      if (text == null) continue;
+      lines.push({ when, text: mergeBoldRuns(text), vp, cumulative });
+    }
+    if (lines.length) sections.push({ when, lines });
+  }
+  // Score lines with no preceding WHEN line (every "END OF THE BATTLE" block)
+  // inherit the header's own timing.
+  const leftoverScores = sectionlessScoreLines(blockHtml);
+  for (const sp of leftoverScores) {
+    const vpMatch = sp.match(/<span class="caPmVP">([^<]+)<\/span>/);
+    if (!vpMatch) continue;
+    const text = pmConditionText(sp);
+    if (text == null) continue;
+    sections.push({
+      when: null,
+      lines: [{
+        when: null,
+        text: mergeBoldRuns(text),
+        vp: vpMatch[1].trim(),
+        cumulative: /caPmCumul/.test(sp),
+      }],
+    });
+  }
+  return { header, sections };
+}
+
+// Score divs that come before any WHEN div in a block (the common case is a
+// block whose only content is one score line — handled above; this catches
+// the rest so nothing is dropped).
+function sectionlessScoreLines(blockHtml) {
+  const firstWhen = blockHtml.indexOf('<div class="caPmWhen">');
+  const head = firstWhen === -1 ? blockHtml : blockHtml.slice(0, firstWhen);
+  return head.split('<div class="caPmScore">').slice(1);
+}
+
+// Turns one card's HTML into the structured scoring blocks stored on its
+// mission card: [{ header, when, text, vp, cumulative }, …] following the
+// printed order.
+function parsePrimaryCard(cardHtml) {
+  const body = cardBodyHtml(cardHtml);
+  const blocks = body.split('<div class="caPmBlock">').slice(1);
+  const scoring = [];
+  for (const block of blocks) {
+    const { header, sections } = parsePmBlock(block);
+    for (const section of sections) {
+      for (const line of section.lines) {
+        scoring.push({ header, when: line.when, text: line.text, vp: line.vp, cumulative: line.cumulative });
+      }
+    }
+  }
+  return scoring;
+}
+
+// Fetches the mission-deck page and parses every primary card, keyed by
+// Wahapedia's own card name. Unmatched names are logged (not fatal) by the
+// caller; a failed fetch leaves every card without `scoring`.
+async function fetchPrimaryCardScoring() {
+  const res = await fetch(MISSION_DECK_URL);
+  if (!res.ok) throw new Error(`Failed to fetch mission-deck-2026-27 page: HTTP ${res.status}`);
+  const page = await res.text();
+  const arrayMatch = page.match(/var ContentPM = \[([\s\S]*?)\];/);
+  if (!arrayMatch) throw new Error("No ContentPM array found on the mission-deck-2026-27 page");
+  // The strings are single-quoted JS with \' escapes and no other backslash
+  // sequences, so eval'ing the literal list is exact.
+  const cards = eval(`[${arrayMatch[1]}]`);
+  const byName = new Map();
+  for (const cardHtml of cards) {
+    const name = cardHtml.match(/<div class="ca7Name">([^<]+)<\/div>/)?.[1];
+    if (!name) continue;
+    byName.set(name, parsePrimaryCard(cardHtml));
+  }
+  return byName;
+}
+
+// Attaches each primary card's Wahapedia scoring blocks as a new `scoring`
+// field, matched on the card name (case- and apostrophe-insensitive). Every
+// existing field stays untouched; a Wahapedia card with no matching card id
+// (or vice versa) is only logged.
+function attachCardScoring(cards, wahapediaByName) {
+  const normalize = (s) => s.toLowerCase().replace(/[’'`]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+  const used = new Set();
+  for (const card of cards) {
+    if (card.card_type !== "primary") continue;
+    const key = normalize(card.name);
+    for (const [wName, scoring] of wahapediaByName) {
+      if (used.has(wName)) continue;
+      if (normalize(wName) === key) {
+        card.scoring = scoring;
+        used.add(wName);
+        break;
+      }
+    }
+    if (!card.scoring) console.warn(`No Wahapedia mission-deck card matched "${card.name}" (${card.id}).`);
+  }
+  for (const wName of wahapediaByName.keys()) {
+    if (!used.has(wName)) console.warn(`Wahapedia mission-deck card "${wName}" has no matching card id in dispositions.json.`);
+  }
+}
+
 // --- layouts.json side -------------------------------------------------
 
 // Coordinates are board inches; rounding to 2 decimals keeps the emitted
@@ -818,13 +1024,20 @@ async function main() {
 
   // Chapter Approved 2026-2027 / Force Disposition mission data — real
   // prose text included (unlike per-unit abilities), sourced entirely from
-  // 40kdc-data's core (non-enrichment) files.
+  // 40kdc-data's core (non-enrichment) files. The primary cards additionally
+  // get Wahapedia's exact printed scoring blocks attached as `scoring`
+  // (best-effort: a failed fetch just leaves the cards without it).
   const dispositionData = {
     dispositions: ds.forceDispositions.all,
     missions: ds.missions.all,
     matchups: ds.missionMatchups.all,
     cards: ds.missionCards.all,
   };
+  try {
+    attachCardScoring(dispositionData.cards, await fetchPrimaryCardScoring());
+  } catch (err) {
+    console.warn(`Mission-deck card text not attached (${err.message}); primary cards keep their structured awards only.`);
+  }
 
   await mkdir(OUT_DIR, { recursive: true });
   await writeFile(new URL("catalog.json", OUT_DIR), JSON.stringify(catalog));

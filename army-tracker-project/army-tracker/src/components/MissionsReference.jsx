@@ -68,7 +68,77 @@ function AwardBlock({ award }) {
 const cap = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);
 const stripPer = (vp) => vp.split(" per ")[1] || vp;
 
+// Splits a scoring block's text into segments on its **bold** markers, so the
+// printed keywords render bold in the existing red keyword colour. Runs are
+// merged with ", " where they read as a list ("**terrain area** and **trapped**"
+// joins with " and "), mirroring sync-data.mjs's mergeBoldRuns.
+function boldSegments(text) {
+  const out = [];
+  let last = 0;
+  for (const m of String(text ?? "").matchAll(/\*\*([^*]+)\*\*/g)) {
+    if (m.index > last) out.push({ t: "text", v: text.slice(last, m.index) });
+    out.push({ t: "kw", v: m[1] });
+    last = m.index + m[0].length;
+  }
+  if (last < (text ?? "").length) out.push({ t: "text", v: text.slice(last) });
+  for (let i = 0; i < 5; i++) {
+    for (let j = 1; j < out.length; j += 2) {
+      const prev = out[j - 1];
+      const cur = out[j];
+      if (!prev || !cur || prev.t !== "text" || cur.t !== "kw") continue;
+      const m = prev.v.match(/^(.*?)(, | and | or )?$/);
+      if (m[2]) { prev.v = m[1] + m[2]; j += 2; }
+      else if (prev.v.trim() && !/\s$/.test(prev.v)) { prev.v += " "; j += 2; }
+    }
+  }
+  return out.filter((s) => s.v !== "");
+}
+
+// One Wahapedia scoring block, styled after the printed mission card: an
+// uppercase header bar on a light-grey chip with a full-width rule, a WHEN
+// line on a darker grey band, the condition prose with bold keywords in the
+// red keyword colour, and the VP value right-aligned, large and gold ("3VP",
+// "+3VP" — no space), with a CUMULATIVE tag where the payout stacks. Blocks
+// are separated by thin rules, like the card. Data comes from sync-data.mjs's
+// card.scoring field (Wahapedia mission-deck page).
+function WahScoringBlock({ block }) {
+  return (
+    <div className="border-t" style={{ borderColor: "var(--wh-border)" }}>
+      {block.header && (
+        <div className="fs10 uppercase tracking-widest px-2 py-1 font-semibold" style={{ background: "var(--wh-surface-alt)", color: "var(--wh-text)", borderBottom: "1px solid var(--wh-border)" }}>{block.header}</div>
+      )}
+      {block.when && (
+        <div className="fs11 px-2 py-1" style={{ background: "var(--wh-surface-selected)", color: "var(--wh-muted)" }}>
+          <span className="font-semibold uppercase tracking-wide" style={{ color: "var(--wh-text-body)" }}>When:</span> {block.when}
+        </div>
+      )}
+      <div className="flex gap-3 items-start px-2 py-2">
+        <div className="min-w-0 flex-1 text-sm leading-snug" style={{ color: "var(--wh-text-body)" }}>
+          {block.text ? boldSegments(block.text).map((seg, i) => <Seg key={i} seg={seg} />) : null}
+        </div>
+        <div className="shrink-0 text-right" style={{ maxWidth: 72 }}>
+          <span className="font-display tnum text-lg leading-tight font-bold" style={{ color: "var(--wh-accent-gold)" }}>{block.vp}</span>
+          {block.cumulative && (
+            <div className="fs9 uppercase tracking-widest mt-1" style={{ color: "var(--wh-muted)" }}>CUMULATIVE</div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function ScoringLines({ card }) {
+  const scoring = Array.isArray(card?.scoring) ? card.scoring : [];
+  if (scoring.length) {
+    return (
+      <div>
+        <div className="fs10 uppercase tracking-widest mb-1" style={{ color: "var(--wh-dim)" }}>Scoring</div>
+        <div className="border" style={{ borderColor: "var(--wh-border)", background: "var(--wh-bg)" }}>
+          {scoring.map((b, i) => <WahScoringBlock key={i} block={b} />)}
+        </div>
+      </div>
+    );
+  }
   const awards = Array.isArray(card?.awards) ? card.awards : [];
   if (!awards.length) return null;
   return (
