@@ -11,6 +11,40 @@ const words = (s) => String(s).replace(/-/g, " ").replace(/\bnon home\b/g, "non-
   .replace(/opponent deployment zone/, "your opponent's deployment zone");
 const title = (s) => words(s).replace(/\b\w/g, (c) => c.toUpperCase());
 const article = (noun) => (/^[aeiou]/i.test(noun) ? "an" : "a");
+
+// The award's `per` field is a slug naming what earns the VP ("controlled-
+// non-home-objective"). Turn it into natural prose that reads correctly right
+// after "…VP per …": drop the "controlled"/"completed" lead-ins, fix the
+// hyphenated adjectives and wound/strength shorthand. Anything unrecognised
+// falls back to the dash-to-space text.
+const PER_PHRASES = {
+  "controlled-non-home-objective": "non-home objective you control",
+  "controlled-objective-in-enemy-territory": "objective in your opponent's territory that you control",
+  "controlled-objective": "objective you control",
+  "objective-newly-controlled-this-turn": "objective you newly controlled this turn",
+  "terrain-area-trapped-this-turn-that-is-an-objective": "terrain area you trapped this turn that is an objective",
+  "terrain-area-trapped-this-turn": "terrain area you trapped this turn",
+  "enemy-unit-destroyed-this-turn": "enemy unit you destroyed this turn",
+  "decoyed-objective-in-enemy-territory": "objective in your opponent's territory that you decoyed",
+  "decoyed-objective": "objective you decoyed",
+  "operation-marker-within-range-of-a-controlled-central-objective": "operation marker within range of a controlled central objective",
+  "friendly-unit-that-committed-sabotage-this-turn": "friendly unit that committed sabotage this turn",
+  "sabotaging-unit-within-range-of-an-objective-in-enemy-territory": "sabotaging unit within range of an objective in your opponent's territory",
+  "objective-guarded-by-your-army": "objective guarded by your army",
+  "enemy-character-model-destroyed-this-turn": "enemy character model you destroyed this turn",
+  "enemy-character-model-with-wounds-4-or-more-destroyed-this-turn": "enemy character model with 4+ Wounds you destroyed this turn",
+  "enemy-model-with-wounds-10-or-more-destroyed-this-turn": "enemy model with 10+ Wounds you destroyed this turn",
+  "enemy-unit-destroyed-that-started-the-turn-within-range-of-an-objective": "enemy unit you destroyed that started the turn within range of an objective",
+  "friendly-unit-wholly-within-opponent-deployment-zone": "friendly unit wholly within your opponent's deployment zone",
+  "enemy-unit-of-13-or-more-starting-strength-destroyed-this-turn": "enemy unit with a starting strength of 13+ you destroyed this turn",
+  "extract-intelligence-action-completed-this-turn": "Extract Intelligence action completed this turn",
+  "beacon-unit-on-battlefield-not-in-own-deployment-zone": "beacon unit on the battlefield outside your deployment zone",
+  "beacon-unit-on-battlefield-not-in-own-territory": "beacon unit on the battlefield outside your territory",
+};
+function perPhrase(per) {
+  if (!per) return "";
+  return PER_PHRASES[per] || PER_PHRASES[String(per).replace(/-/g, " ")] || words(per);
+}
 const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
 function timing(trigger = {}) {
@@ -100,11 +134,16 @@ function condition(when) {
   }
 }
 
-// One award → { when, vp, condition, mode } for display.
+// One award → { when, vp, condition, mode } for display. The three parts of a
+// scoring line stay separate: `when` is the trigger (timing plus any
+// battle-round limits), `vp` is the amount ("3 VP" or "+2 VP per non-home
+// objective you control (max 5)"), and `condition` is what has to happen. The
+// UI splits `vp` on " per " to show the amount on its own, so both halves must
+// read naturally on their own.
 export function describeAward(a) {
   const when = [timing(a.trigger), rounds(a.trigger?.battle_round)].filter(Boolean).join(", ");
   let vp;
-  if (a.vp_per != null) vp = `${a.cumulative ? "+" : ""}${a.vp_per} VP per ${words(a.per || "")}`;
+  if (a.vp_per != null) vp = `${a.cumulative ? "+" : ""}${a.vp_per} VP per ${perPhrase(a.per)}`;
   else vp = `${a.cumulative ? "+" : ""}${a.vp ?? 0} VP`;
   if (a.vp_max != null) vp += ` (max ${a.vp_max})`;
   return { when, vp, condition: condition(a.when), mode: a.mode || null };

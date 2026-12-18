@@ -543,6 +543,26 @@ async function fetchLayoutImages(layouts) {
   return files;
 }
 
+// "Assets vs Assets 01" -> "Priority Assets vs Priority Assets Layout A":
+// rebuild each matchup layout's display name from the official Force
+// Disposition names (ds.forceDispositions) plus "Layout A/B/C" for variants
+// 1/2/3. Layouts with no matchup or variant (the KOTC colosseum) keep their
+// existing name. Only the name changes — the id stays as-is.
+const VARIANT_LETTERS = ["A", "B", "C"];
+function layoutDisplayName(ds, layout) {
+  if (!layout.mission_matchup_id || !layout.variant) return layout.name;
+  const dispositionNames = new Map(
+    ds.forceDispositions.all.map((d) => [d.id, d.name])
+  );
+  const [d, o] = layout.mission_matchup_id.split("-vs-");
+  const letter = VARIANT_LETTERS[layout.variant - 1];
+  if (!d || !o || !letter) return layout.name;
+  const left = dispositionNames.get(d);
+  const right = dispositionNames.get(o);
+  if (!left || !right) return layout.name;
+  return `${left} vs ${right} Layout ${letter}`;
+}
+
 function buildLayoutsData(ds, layoutImages) {
   const layouts = ds.terrainLayouts.all.map((layout) => {
     // The geometry resolver drops the gameplay metadata (objective info,
@@ -592,7 +612,7 @@ function buildLayoutsData(ds, layoutImages) {
     });
     return {
       id: layout.id,
-      name: layout.name,
+      name: layoutDisplayName(ds, layout),
       mission_matchup_id: layout.mission_matchup_id ?? null,
       variant: layout.variant ?? null,
       deployment_pattern_id: layout.deployment_pattern_id ?? null,
