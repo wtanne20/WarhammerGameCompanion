@@ -65,15 +65,19 @@ function rounds(br) {
   return null;
 }
 
+// The `when` parameter shapes the data actually uses (40kdc-data core
+// files): objective references are `{objective: {role|home_of|name}}`,
+// counts are `{count: {min, max}}`, comparisons are `{compare: {...}}`.
 function objectiveName(p) {
-  if (p.objective === "your-home") return "your home objective";
-  if (p.objective === "opponent-home") return "your opponent's home objective";
-  if (p.objective === "tempting-target") return "the Tempting Target objective";
+  const o = p.objective || {};
+  if (o.name === "tempting-target") return "the Tempting Target objective";
+  if (o.home_of === "friendly") return "your home objective";
+  if (o.home_of === "enemy") return "your opponent's home objective";
   return null;
 }
 
 function count(p, noun) {
-  const { count_min: min, count_max: max } = p;
+  const { min, max } = p.count || {};
   const plural = (n) => (n === 1 ? noun : `${noun}s`);
   if (min != null && max != null) return min === max ? `exactly ${min} ${plural(min)}` : `${min}–${max} ${noun}s`;
   if (min != null) return min === 1 ? `${article(noun)} ${noun}` : `${min}+ ${noun}s`;
@@ -88,47 +92,54 @@ function condition(when) {
   }
   const p = when.parameters || {};
   switch (when.type) {
-    case "objective-majority":
-      return "control more objectives than your opponent";
-    case "controls-objective": {
+    case "controls": {
+      if (p.compare) return "control more objectives than your opponent";
       const named = objectiveName(p);
       if (named) return `control ${named}`;
       let noun = "objective";
-      if (p.objective_role) noun = `${p.objective_role} objective`;
-      if (p.exclude === "home") noun = `non-home objective`;
-      return `control ${count(p, noun)}${p.scope === "no-mans-land" ? " in No Man's Land" : ""}`;
+      if (p.objective?.role === "non-home") noun = "non-home objective";
+      else if (p.objective?.role) noun = `${p.objective.role} objective`;
+      const where = p.objective?.territory === "no-mans-land" ? " in No Man's Land" : "";
+      return `control ${count(p, noun)}${where}`;
     }
-    case "objective-has-tag": {
-      const named = objectiveName(p);
-      if (named) return `${named} is ${p.tag}`;
-      return `${count(p, "objective")} ${p.tag}`;
+    case "happened": {
+      const f = p.filter;
+      if (f?.kind === "action") return `completed the ${title(f.id)} action this turn`;
+      if (p.event === "objective-gained") return "took control of a new objective";
+      if (p.object?.designated) return `destroyed the designated enemy unit (${p.object.designated})`;
+      return "destroyed an enemy unit";
     }
-    case "action-completed":
-      return `completed the ${title(p.action_id)} action this turn`;
-    case "engagement-fronts":
-      return `units in ${p.count_min}+ table quarters`;
-    case "units-destroyed":
-      return `${p.count_min ?? 1}+ ${p.side || ""} units destroyed this turn`.replace("  ", " ");
-    case "units-destroyed-comparison":
+    case "happened-compare":
       return "destroyed more enemy units this turn than you lost last turn";
-    case "territory-control":
-      return `no enemy units in ${p.territory_ref === "your-deployment-zone" ? "your deployment zone" : "your territory"}`;
-    case "unit-has-tag":
-      return p.window === "left-battlefield-this-turn" ? `a ${p.tag} enemy unit left the battlefield this turn` : `an enemy unit became ${p.tag} this turn`;
+    case "designated": {
+      const what = p.subject?.objective ? "objective" : "enemy unit";
+      return `${count(p, what)} ${p.tag}`;
+    }
+    case "in-region": {
+      const s = p.subject || {};
+      const who = s.owner === "friendly" ? (s.designated ? "your beacon unit" : "a friendly unit") : "an enemy unit";
+      const where = p.region?.territory === "your-deployment-zone" ? "your deployment zone" : "your territory";
+      return `${who} ${s.wholly ? "is wholly outside" : "is not within"} ${where}`;
+    }
+    case "engagement-fronts":
+      return `units in ${p.count?.min ?? 1}+ table quarters`;
     case "operation-markers": {
       const whose = p.side === "opponent" ? "the opponent's" : "your";
-      if (p.count_max === 0) return `${whose} side has no operation markers`.replace("your side has", "you have").replace("the opponent's side has", "your opponent has");
-      const where = p.within_range_of === "opponent-home-objective" ? " within range of your opponent's home objective" : "";
+      if (p.count?.max === 0) return `${whose} side has no operation markers`.replace("your side has", "you have").replace("the opponent's side has", "your opponent has");
+      const where = p.within?.of?.objective?.home_of === "enemy" ? " within range of your opponent's home objective" : "";
       const held = p.friendly_unit_in_same_terrain_area ? " held by your units with no enemy nearby" : "";
-      const n = p.count_min != null && p.count_min === p.count_max ? `exactly ${p.count_min}` : p.count_min > 1 ? `${p.count_min}+` : "one";
+      const { min, max } = p.count || {};
+      const n = min != null && min === max ? `exactly ${min}` : min > 1 ? `${min}+` : "one";
       return `${n} of ${whose} operation markers${where}${held}`;
     }
     case "destroyed-in-tagged-terrain":
       return `destroyed an enemy unit in ${p.tag ? `a ${p.tag}` : "a marked"} terrain area`;
-    case "destroyed-while-on-objective":
-      return p.destroyer_on_objective ? "destroyed an enemy unit while on an objective" : "destroyed an enemy unit that started the turn on an objective";
-    case "new-objective-controlled":
-      return "took control of a new objective";
+    case "destroyed-while-on-objective": {
+      const role = p.objective_role ? ` (${p.objective_role})` : "";
+      return p.destroyer_on_objective
+        ? `destroyed an enemy unit while on an objective${role}`
+        : `destroyed an enemy unit that started the turn on an objective${role}`;
+    }
     default:
       return words(when.type);
   }

@@ -40,21 +40,20 @@ function AwardBlock({ award }) {
           )}
           <div className="fs11" style={{ color: "var(--wh-dim)" }}>When: {l.when}</div>
           {per ? (
-            <>
-              <div className="text-sm leading-snug" style={{ color: "var(--wh-text-body)" }}>
-                {l.condition ? `${cap(l.condition)} — ` : ""}VP per{" "}
-                {keywordSegments(stripPer(l.vp)).map((seg, i) => <Seg key={i} seg={seg} />)}
-              </div>
-              <div className="fs11" style={{ color: "var(--wh-muted)" }}>Scored for each one you have.</div>
-            </>
+            // The "VP per …" line IS the description — no separate condition
+            // line, which just repeated it.
+            <div className="text-sm leading-snug" style={{ color: "var(--wh-text-body)" }}>
+              VP per{" "}
+              {keywordSegments(stripPer(l.vp)).map((seg, i) => <Seg key={i} seg={seg} />)}{"."}
+            </div>
           ) : (
             <div className="text-sm leading-snug" style={{ color: "var(--wh-text-body)" }}>
               {l.condition ? cap(l.condition) : award.text || "Score this at the timing above."}
             </div>
           )}
         </div>
-        <div className="shrink-0 text-right">
-          <span className="font-display tnum text-base leading-none" style={{ color: "var(--wh-accent-gold)" }}>
+        <div className="shrink-0 text-right" style={{ maxWidth: 72 }}>
+          <span className="font-display tnum text-base leading-tight" style={{ color: "var(--wh-accent-gold)" }}>
             {vpSegments(l.vp).map((seg, i) => <Seg key={i} seg={seg} />)}
           </span>
           {award.cumulative && (
