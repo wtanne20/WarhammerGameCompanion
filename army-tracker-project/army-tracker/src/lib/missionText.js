@@ -152,3 +152,47 @@ export function describeAward(a) {
 export function describeAwards(card) {
   return (Array.isArray(card?.awards) ? card.awards : []).map(describeAward);
 }
+
+// Header for an award block, styled after the official mission cards'
+// round-condition bar ("ANY BATTLE ROUND", "SECOND BATTLE ROUND ONWARDS").
+// Fixed/Tactical awards get their play mode as the header instead, since
+// those payouts don't vary by round. Returns null when there's nothing to
+// put in a bar (no battle-round limit and no play mode).
+export function awardHeader(a) {
+  if (a.mode === "fixed") return "Fixed";
+  if (a.mode === "tactical") return "Tactical";
+  const br = a.trigger?.battle_round;
+  if (!br) return null;
+  const { min, max } = br;
+  if (min != null && max != null) {
+    if (min === 1 && max === 1) return "First Battle Round Only";
+    if (min === max) return `Battle Round ${min} Only`;
+    return `Battle Rounds ${min}–${max}`;
+  }
+  if (min != null) return min <= 2 ? "Second Battle Round Onwards" : `Battle Round ${min} Onwards`;
+  if (max != null) return max === 1 ? "First Battle Round Only" : `Battle Rounds 1–${max}`;
+  return null;
+}
+
+// Splits a scoring line's text into segments, wrapping keywords (objectives,
+// home objective, territory, deployment zone, No Man's Land) in `kw` so the
+// UI can highlight them like the card's red keywords. The `vp` string is
+// split on " per " first — the amount must stay readable on its own.
+const KEYWORD_RE = /\b(objectives?|home objectives?|territory|deployment zones?|No Man's Land)\b/gi;
+
+export function keywordSegments(text, kw = "kw") {
+  const out = [];
+  let last = 0;
+  for (const m of text.matchAll(KEYWORD_RE)) {
+    if (m.index > last) out.push({ t: "text", v: text.slice(last, m.index) });
+    out.push({ t: kw, v: m[0] });
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) out.push({ t: "text", v: text.slice(last) });
+  return out;
+}
+
+export function vpSegments(vp, kw = "kw") {
+  const [amount, per] = String(vp).split(" per ");
+  return per ? [{ t: "text", v: amount }, { t: "text", v: " per " }, ...keywordSegments(per, kw)] : keywordSegments(amount, kw);
+}

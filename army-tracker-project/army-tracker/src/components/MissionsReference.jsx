@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { fetchDispositions, matchupFor, missionFor, primaryCardFor } from "../lib/dispositions.js";
-import { describeAwards } from "../lib/missionText.js";
+import { describeAward, awardHeader, keywordSegments, vpSegments } from "../lib/missionText.js";
 
 // Rules > Missions: a browsable reference for the Chapter Approved
 // 2026-2027 mission deck (lib/dispositions.js). Each player picks one of
@@ -10,29 +10,74 @@ import { describeAwards } from "../lib/missionText.js";
 // mission. Shows a quick "you vs them" lookup, every disposition with its
 // five resulting missions, and the 18-card secondary deck.
 
+const MODE_LABEL = { fixed: "Fixed", tactical: "Tactical" };
+
+function Seg({ seg }) {
+  return seg.t === "kw"
+    ? <span className="font-semibold" style={{ color: "#c0392b" }}>{seg.v}</span>
+    : <span>{seg.v}</span>;
+}
+
+// One award as a block styled after the official mission cards: an uppercase
+// round-condition header bar, a WHEN line, the description with keywords
+// highlighted, and the VP amount on the right (with a CUMULATIVE tag where
+// the payout stacks). Fixed/Tactical awards get their play mode in the bar.
+function AwardBlock({ award }) {
+  const l = describeAward(award);
+  const header = awardHeader(award);
+  const per = l.vp.includes(" per ");
+  return (
+    <div>
+      {header && (
+        <div className="fs10 uppercase tracking-widest px-2 py-1" style={{ background: "var(--wh-surface-alt)", color: "var(--wh-accent-gold)" }}>{header}</div>
+      )}
+      <div className="flex gap-3 items-start px-2 py-2" style={header ? { background: "var(--wh-bg)" } : null}>
+        <div className="min-w-0 flex-1 space-y-0.5">
+          {l.mode && (
+            <span className="fs10 uppercase tracking-widest mr-1.5 inline-block" style={{ color: "var(--wh-muted)" }}>
+              {MODE_LABEL[l.mode] || l.mode}
+            </span>
+          )}
+          <div className="fs11" style={{ color: "var(--wh-dim)" }}>When: {l.when}</div>
+          {per ? (
+            <>
+              <div className="text-sm leading-snug" style={{ color: "var(--wh-text-body)" }}>
+                {l.condition ? `${cap(l.condition)} — ` : ""}VP per{" "}
+                {keywordSegments(stripPer(l.vp)).map((seg, i) => <Seg key={i} seg={seg} />)}
+              </div>
+              <div className="fs11" style={{ color: "var(--wh-muted)" }}>Scored for each one you have.</div>
+            </>
+          ) : (
+            <div className="text-sm leading-snug" style={{ color: "var(--wh-text-body)" }}>
+              {l.condition ? cap(l.condition) : award.text || "Score this at the timing above."}
+            </div>
+          )}
+        </div>
+        <div className="shrink-0 text-right">
+          <span className="font-display tnum text-base leading-none" style={{ color: "var(--wh-accent-gold)" }}>
+            {vpSegments(l.vp).map((seg, i) => <Seg key={i} seg={seg} />)}
+          </span>
+          {award.cumulative && (
+            <div className="fs9 uppercase tracking-widest mt-1" style={{ color: "var(--wh-muted)" }}>CUMULATIVE</div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const cap = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);
+const stripPer = (vp) => vp.split(" per ")[1] || vp;
+
 function ScoringLines({ card }) {
-  const lines = describeAwards(card);
-  if (!lines.length) return null;
+  const awards = Array.isArray(card?.awards) ? card.awards : [];
+  if (!awards.length) return null;
   return (
     <div>
       <div className="fs10 uppercase tracking-widest mb-1" style={{ color: "var(--wh-dim)" }}>Scoring</div>
-      <ul className="space-y-1.5">
-        {lines.map((l, i) => {
-          const [amount, per] = l.vp.split(" per ");
-          const cap = (t) => t[0].toUpperCase() + t.slice(1);
-          const detail = per ? `Per ${per}${l.condition ? ` (${l.condition})` : ""}` : l.condition ? cap(l.condition) : null;
-          return (
-            <li key={i} className="flex gap-3 text-sm leading-snug">
-              <span className="shrink-0 font-display tnum" style={{ color: "var(--wh-accent-gold)", minWidth: 52 }}>{amount}</span>
-              <span className="min-w-0">
-                {l.mode && <span className="fs10 uppercase tracking-widest mr-1.5" style={{ color: "var(--wh-muted)" }}>{l.mode}</span>}
-                {detail && <span style={{ color: "var(--wh-text-body)" }}>{detail}</span>}
-                <span className={detail ? "block fs11" : "fs12"} style={{ color: "var(--wh-muted)" }}>{l.when}</span>
-              </span>
-            </li>
-          );
-        })}
-      </ul>
+      <div className="space-y-1.5">
+        {awards.map((a, i) => <AwardBlock key={i} award={a} />)}
+      </div>
     </div>
   );
 }
