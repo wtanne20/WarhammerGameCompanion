@@ -127,6 +127,11 @@ function WahScoringBlock({ block }) {
   );
 }
 
+// Exported for reuse: ObjectivesSection (the Roster's collapsable
+// "Objectives" panel) shows the same Wahapedia scoring blocks /
+// describeAward fallback and the same disposition selects.
+export { ScoringLines, Select };
+
 function ScoringLines({ card }) {
   const scoring = Array.isArray(card?.scoring) ? card.scoring : [];
   if (scoring.length) {

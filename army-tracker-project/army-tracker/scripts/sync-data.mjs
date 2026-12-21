@@ -488,11 +488,15 @@ function build40kdcCatalog(ds, wahapediaCatalog, preferWahapediaNumbers) {
 const MISSION_DECK_URL = `${BASE}/the-rules/mission-deck-2026-27/`;
 
 // Strips the card-level markup, leaving each scoring block's raw inner HTML.
+// Primary cards close with a `ca7Fd` footer; secondary cards have none, so a
+// missing marker just means "take the rest of the card".
 function cardBodyHtml(cardHtml) {
   const start = cardHtml.indexOf('<div class="ca7Body">');
+  if (start === -1) return "";
   const end = cardHtml.indexOf('<div class="ca7Fd">');
-  if (start === -1 || end === -1) return "";
-  return cardHtml.slice(start + '<div class="ca7Body">'.length, end);
+  return end === -1
+    ? cardHtml.slice(start + '<div class="ca7Body">'.length)
+    : cardHtml.slice(start + '<div class="ca7Body">'.length, end);
 }
 
 // Converts one scoring block's inner HTML into a plain-text fragment with
@@ -502,6 +506,10 @@ function pmScoreText(html) {
   return html
     .replace(/<b><b>/g, "<b>")
     .replace(/<\/b><\/b>/g, "</b>")
+    // Whitespace can sit inside a bold marker in the card HTML
+    // ("<b> home objective</b>"); keep the markers tight.
+    .replace(/<b>\s+/g, "<b>")
+    .replace(/\s+<\/b>/g, "</b>")
     .replace(/<b>/g, "**")
     .replace(/<\/b>/g, "**")
     .replace(/<span class="caPmPlus">\+<\/span>/g, "\n+")
@@ -509,12 +517,32 @@ function pmScoreText(html) {
     .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&")
     .replace(/&lt;/g, "<").replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"').replace(/&#39;/g, "'")
-    // A missing space before a bold marker ("excluding your** home objective**")
-    // comes from the card HTML's own whitespace; restore it.
-    .replace(/\B\*\*/g, " **")
     .replace(/[ \t]+\n/g, "\n")
     .replace(/\n+/g, "\n")
     .trim();
+}
+
+// A missing space before an opening bold marker ("excluding your** home
+// objective**") comes from the card HTML's own whitespace; restore it. Markers
+// are scanned with open/close parity so closing markers ("destroyed** this")
+// and already-spaced text are left untouched.
+function fixBoldSpacing(text) {
+  let out = "";
+  let open = false;
+  for (let i = 0; i < text.length; i++) {
+    if (text.startsWith("**", i)) {
+      if (!open && out && !/\s$/.test(out)) out += " ";
+      open = !open;
+      // The card HTML's own whitespace can also sit inside a closing marker
+      // ("objective **"); pull it back so the marker reads "objective**".
+      if (open) out = out.replace(/\s+\*\*$/, "**");
+      out += "**";
+      i++;
+    } else {
+      out += text[i];
+    }
+  }
+  return out;
 }
 
 // The condition prose of one score div: the first <span> that isn't a
@@ -546,14 +574,24 @@ function pmConditionText(scoreHtml) {
 function mergeBoldRuns(text) {
   let merged = text;
   for (let i = 0; i < 5; i++) {
+    // The separator is anchored *before* the closing marker (the space that
+    // follows it is the printed one and must survive the join).
     const next = merged.replace(
-      /(\*\*[^*]+\*\*)( +)(and |or )?(?=\*\*)/g,
-      (_, b1, sep, conj) => (conj ? `${b1}${sep}${conj}` : `${b1}, `)
+      /(\*\*[^*]+\*\*)(\s+)(and |or )?(?=\*\*)/g,
+      (_, b1, sep, conj) => (conj ? `${b1} ${sep}${conj}` : `${b1}, `)
     );
     if (next === merged) break;
     merged = next;
   }
   return merged;
+}
+
+// The caPmCumul span's text decides whether a score line is cumulative.
+// Primary cards only ever carry "CUMULATIVE"; the secondary deck's spans also
+// hold "FIXED"/"TACTICAL" markers and caps like "(UP TO 5VP)", which are not
+// the cumulative marker.
+function pmCumulativeText(vpColHtml) {
+  return /caPmCumul[^"]*">CUMULATIVE</.test(vpColHtml);
 }
 
 // Parses one scoring block: header bar, WHEN line(s) and its score lines.
@@ -566,7 +604,10 @@ function parsePmBlock(blockHtml) {
   const sections = [];
   for (const part of whenParts) {
     const whenHtml = part.slice(0, part.indexOf("</div>"));
-    const when = pmScoreText(whenHtml).replace(/^\*\*WHEN:\*\*\s*/, "") || null;
+    // The printed "WHEN:" label is dropped: `when` stays plain timing text
+    // ("End of your turn."). The marker sits flush against the colon, so the
+    // optional-space form covers both "**WHEN:**" and "**WHEN: **".
+    const when = pmScoreText(whenHtml).replace(/^\s*\*{2}WHEN:\s*\*{2}\s*/, "") || null;
     const scoreParts = part.split('<div class="caPmScore">').slice(1);
     const lines = [];
     for (const sp of scoreParts) {
@@ -574,17 +615,17 @@ function parsePmBlock(blockHtml) {
       const plain = sp.includes('class="caPmVPCol"') ? sp.slice(0, sp.indexOf('<span class="caPmVPCol">')) : sp;
       // The VP value sits in the condition part ("3VP") or, for cumulative
       // bonus lines, inside the caPmVPCol wrapper ("+2VP").
-      const vpMatch = (plain + (vpCol || "")).match(/<span class="caPmVP">([^<]+)<\/span>/);
+            const vpMatch = (plain + (vpCol || "")).match(/<span class="caPmVP">([^<]+)<\/span>/);
       if (!vpMatch) continue;
       let vp = vpMatch[1].trim();
       // The printed "+" lives in a caPmPlus span before the condition; keep
       // it attached to the VP value ("+2VP") so the cumulative bonus reads
       // as printed on the card.
       if (/class="caPmPlus"/.test(plain) && !vp.startsWith("+")) vp = `+${vp}`;
-      const cumulative = Boolean(vpCol && /caPmCumul/.test(vpCol));
+      const cumulative = Boolean(vpCol && pmCumulativeText(vpCol));
       let text = pmConditionText(plain);
       if (text == null) continue;
-      lines.push({ when, text: mergeBoldRuns(text), vp, cumulative });
+      lines.push({ when, text: mergeBoldRuns(fixBoldSpacing(text)), vp, cumulative });
     }
     if (lines.length) sections.push({ when, lines });
   }
@@ -600,9 +641,9 @@ function parsePmBlock(blockHtml) {
       when: null,
       lines: [{
         when: null,
-        text: mergeBoldRuns(text),
+        text: mergeBoldRuns(fixBoldSpacing(text)),
         vp: vpMatch[1].trim(),
-        cumulative: /caPmCumul/.test(sp),
+        cumulative: pmCumulativeText(sp),
       }],
     });
   }
@@ -680,6 +721,77 @@ function attachCardScoring(cards, wahapediaByName) {
   for (const wName of wahapediaByName.keys()) {
     if (!used.has(wName)) console.warn(`Wahapedia mission-deck card "${wName}" has no matching card id in dispositions.json.`);
   }
+}
+
+// --- mission-deck-2026-27 secondary mission deck side -------------------
+
+// The same page's `var ContentSM = [...]` array holds the 18 secondary
+// mission cards in the exact same caPm* markup as the primaries, so their
+// scoring blocks parse with the very same code. Secondary cards additionally
+// carry a flavour line (`ca7Legend`) and are either Fixed (the wrapper gets a
+// `showFix` class plus a `ca7Fixed` marker div) or tactical (`showTac`).
+
+// Kebab-case id from a card name, matching how 40kdc-data ids the cards
+// ("A Grievous Blow" -> "a-grievous-blow", "No Man's Land" -> "no-mans-land").
+function slugifyCardName(name) {
+  return name
+    .toLowerCase()
+    .replace(/[’'`]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+// Title-cases a Wahapedia ALL-CAPS card name with small words kept lowercase
+// ("A Grievous Blow", "No Man's Land", "Engage on All Fronts", "Bring It
+// Down"). A leading word is always capitalised, so "A …" and "No …" read as
+// printed.
+function titleCaseCardName(upper) {
+  const LOWER_WORDS = new Set(["a", "an", "the", "and", "or", "of", "on", "in", "to", "at", "it"]);
+  return upper
+    .trim()
+    .split(/\s+/)
+    .map((word, i) => {
+      const lower = word.toLowerCase();
+      if (i > 0 && LOWER_WORDS.has(lower)) return lower;
+      // Apostrophes inside a word belong to the following letters ("MAN'S"
+      // -> "Man's"), so only a leading letter is upper-cased.
+      return lower.charAt(0).toUpperCase() + lower.slice(1);
+    })
+    .join(" ");
+}
+
+// Turns one secondary card's HTML into { id, name, fixed, flavor, scoring }.
+// Returns null when the card carries no name at all (caller logs a warning).
+function parseSecondaryCard(cardHtml) {
+  const upper = cardHtml.match(/<div class="ca7Name">([^<]+)<\/div>/)?.[1]?.trim();
+  if (!upper) return null;
+  const flavor = cardHtml.match(/<p class="ShowFluff ca7Legend">([\s\S]*?)<\/p>/)?.[1];
+  const fixed = /class="ca7Fixed/.test(cardHtml);
+  return {
+    id: slugifyCardName(upper),
+    name: titleCaseCardName(upper),
+    fixed,
+    flavor: flavor ? pmScoreText(flavor) : "",
+    scoring: parsePrimaryCard(cardHtml),
+  };
+}
+
+// Fetches the mission-deck page's ContentSM array and parses all 18 secondary
+// cards in printed order. A card that fails to parse is logged (not fatal).
+async function fetchSecondaryCards() {
+  const res = await fetch(MISSION_DECK_URL);
+  if (!res.ok) throw new Error(`Failed to fetch mission-deck-2026-27 page: HTTP ${res.status}`);
+  const page = await res.text();
+  const arrayMatch = page.match(/var ContentSM = \[([\s\S]*?)\];/);
+  if (!arrayMatch) throw new Error("No ContentSM array found on the mission-deck-2026-27 page");
+  const cards = eval(`[${arrayMatch[1]}]`);
+  const secondaries = [];
+  for (const cardHtml of cards) {
+    const parsed = parseSecondaryCard(cardHtml);
+    if (!parsed) console.warn("A Wahapedia secondary mission card has no name and was skipped.");
+    else secondaries.push(parsed);
+  }
+  return secondaries;
 }
 
 // --- layouts.json side -------------------------------------------------
@@ -1032,11 +1144,20 @@ async function main() {
     missions: ds.missions.all,
     matchups: ds.missionMatchups.all,
     cards: ds.missionCards.all,
+    secondaries: [],
   };
   try {
     attachCardScoring(dispositionData.cards, await fetchPrimaryCardScoring());
   } catch (err) {
     console.warn(`Mission-deck card text not attached (${err.message}); primary cards keep their structured awards only.`);
+  }
+  // The 18 secondary mission cards (names, Fixed flag, flavour text and
+  // printed scoring blocks) come from the same Wahapedia page; a failed fetch
+  // just leaves the array empty.
+  try {
+    dispositionData.secondaries = await fetchSecondaryCards();
+  } catch (err) {
+    console.warn(`Secondary mission cards not parsed (${err.message}); dispositions.json keeps an empty secondaries array.`);
   }
 
   await mkdir(OUT_DIR, { recursive: true });
@@ -1046,7 +1167,8 @@ async function main() {
     new URL("stratagems.json", OUT_DIR),
     JSON.stringify({ core: coreStratagems, byDetachment: stratagemsByDetachment })
   );
-  await writeFile(new URL("dispositions.json", OUT_DIR), JSON.stringify(dispositionData));
+  // Indented (one level) so the file stays greppable line-by-line; same data.
+  await writeFile(new URL("dispositions.json", OUT_DIR), JSON.stringify(dispositionData, null, 1));
 
   const layoutsData = buildLayoutsData(ds, await fetchLayoutImages(ds.terrainLayouts.all));
   await writeFile(new URL("layouts.json", OUT_DIR), JSON.stringify(layoutsData));
@@ -1071,7 +1193,7 @@ async function main() {
   console.log(`Wrote ${catalog.length} units to public/data/catalog.json (${catalog40kdc.length} from 40kdc-data, ${numbersFromWahapedia} of those with Wahapedia's newer numbers, ${fallback.length} Wahapedia-only fallback)`);
   console.log(`Wrote ${detachments.length} detachments to public/data/detachments.json (${freshenedEnhancements} enhancement costs freshened from 40kdc-data)`);
   console.log(`Wrote ${coreStratagems.length} core + ${Object.keys(stratagemsByDetachment).length} detachments' stratagems to public/data/stratagems.json (${freshenedStratagems} CP costs freshened from 40kdc-data)`);
-  console.log(`Wrote ${dispositionData.dispositions.length} dispositions, ${dispositionData.missions.length} missions, ${dispositionData.cards.length} mission cards to public/data/dispositions.json`);
+  console.log(`Wrote ${dispositionData.dispositions.length} dispositions, ${dispositionData.missions.length} missions, ${dispositionData.cards.length} mission cards and ${dispositionData.secondaries.length} secondary missions to public/data/dispositions.json`);
   console.log(`Wrote ${layoutsData.layouts.length} terrain layouts + ${layoutsData.patterns.length} deployment patterns to public/data/layouts.json`);
   const withImages = layoutsData.layouts.filter((l) => l.image).length;
   console.log(`Carried ${withImages} layout PNGs into public/images/layouts/ (${layoutsData.layouts.length - withImages} layouts keep their SVG fallback)`);

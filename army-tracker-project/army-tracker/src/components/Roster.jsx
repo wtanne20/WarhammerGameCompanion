@@ -7,6 +7,7 @@ import { isLibraryIcon } from "../lib/icons.js";
 import { withBase } from "../lib/paths.js";
 import { UnitTile, SectionLabel, AbilityText } from "./shared.jsx";
 import StratagemsPanel from "./StratagemsPanel.jsx";
+import ObjectivesSection from "./ObjectivesSection.jsx";
 
 function ArmyIcon({ icon, accent, editable, onClick }) {
   const library = isLibraryIcon(icon);
@@ -181,7 +182,7 @@ function ModeToggle({ playing, onChange }) {
 
 export default function Roster({
   army, detachments, stratagems, onRename, onSelect, onAdd, onOpenDetachmentPicker, onRemoveDetachment, onSetBattleSize, onToggleEnhancement,
-  onResetGame, onSetMode, onOpenIconPicker,
+  onResetGame, onSetMode, onOpenIconPicker, onUpdate,
   selectedUnitId, fixedAddButton = true, onDuplicateUnit, onDeleteUnit,
 }) {
   const total = armyPoints(army) + armyEnhancementPoints(army);
@@ -261,6 +262,12 @@ export default function Roster({
           </div>
         )}
       </div>
+
+      {onUpdate && (
+        <div className="px-4 pt-4">
+          <ObjectivesSection army={army} onUpdate={onUpdate} />
+        </div>
+      )}
 
       {!playing && (fixedAddButton ? (
         <div className="fixed left-0 right-0 p-4" style={{ bottom: "calc(64px + env(safe-area-inset-bottom))", background: "linear-gradient(to top, var(--wh-bg) 60%, transparent)" }}>

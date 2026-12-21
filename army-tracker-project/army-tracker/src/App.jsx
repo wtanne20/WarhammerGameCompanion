@@ -558,6 +558,7 @@ export default function App() {
                       onOpenIconPicker={() => setPickingIcon(true)}
                       selectedUnitId={selectedUnitId}
                       fixedAddButton={false}
+                      onUpdate={(patch) => setArmy((a) => ({ ...a, ...patch }))}
                       onDuplicateUnit={duplicateUnit}
                       onDeleteUnit={removeUnit} />
                   </div>
@@ -593,6 +594,7 @@ export default function App() {
                   onResetGame={resetGame}
                   onSetMode={setMode}
                   onOpenIconPicker={() => setPickingIcon(true)}
+                  onUpdate={(patch) => setArmy((a) => ({ ...a, ...patch }))}
                   onDuplicateUnit={duplicateUnit}
                   onDeleteUnit={removeUnit} />
               )
