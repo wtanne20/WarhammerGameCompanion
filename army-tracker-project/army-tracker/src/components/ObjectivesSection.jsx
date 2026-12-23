@@ -24,8 +24,11 @@ const ROLE_OPTIONS = [
 ];
 
 // The secondary pool: dispositions.json stores them in data.cards with
-// card_type 'secondary' (there is no separate secondaries array).
-const secondaryPool = (data?.cards || []).filter((c) => c.card_type === "secondary");
+// card_type 'secondary' (there is no separate secondaries array). Computed
+// from the component's `data` state, not at module scope.
+function secondaryPoolFor(data) {
+  return (data?.cards || []).filter((c) => c.card_type === "secondary");
+}
 
 // One drawn secondary card: collapsable header (gold name + FIXED tag) with
 // the flavor text and scoring blocks in the body, plus a small X to remove
@@ -81,6 +84,8 @@ export default function ObjectivesSection({ army, onUpdate }) {
   const setMine = (id) => onUpdate({ mine_disposition: id });
   const setTheirs = (id) => onUpdate({ opponent_disposition: id });
   const setRole = (id) => onUpdate({ secondary_role: id });
+
+  const secondaryPool = secondaryPoolFor(data);
 
   const drawCard = () => {
     if (!secondaryPool.length) return;
