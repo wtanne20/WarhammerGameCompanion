@@ -10,9 +10,10 @@ import { ScoringLines, Select } from "./MissionsReference.jsx";
 // just that one mission, not the whole deck. Bottom half: Secondary
 // Missions — an Attacker/Defender role toggle plus a "Draw card" button
 // that pulls a random card from the Chapter Approved 2026-27 secondary
-// pool (data.secondaries). Each drawn card renders as a collapsable card
-// in the same style as the primary mission block: gold display name, a
-// FIXED tag where the card is fixed, its flavor text and scoring blocks.
+// pool (data.cards filtered to card_type 'secondary'). Each drawn card
+// renders as a collapsable card in the same style as the primary mission
+// block: gold display name, a FIXED tag where the card has fixed-mode
+// scoring awards, its flavor text and scoring blocks.
 // Everything persists on the army object through onUpdate (mine_disposition
 // / opponent_disposition / secondary_role / secondary_draws), like other
 // army fields, so it survives reloads.
@@ -22,17 +23,23 @@ const ROLE_OPTIONS = [
   { id: "defender", name: "Defender" },
 ];
 
+// The secondary pool: dispositions.json stores them in data.cards with
+// card_type 'secondary' (there is no separate secondaries array).
+const secondaryPool = (data?.cards || []).filter((c) => c.card_type === "secondary");
+
 // One drawn secondary card: collapsable header (gold name + FIXED tag) with
 // the flavor text and scoring blocks in the body, plus a small X to remove
-// it from the army's draw list.
+// it from the army's draw list. FIXED shows when the card carries fixed-mode
+// scoring awards (or an explicit fixed flag, if present).
 function SecondaryCard({ entry, card, onRemove }) {
   const [open, setOpen] = useState(false);
+  const isFixed = card.fixed || (Array.isArray(card.awards) && card.awards.some((a) => a.mode === "fixed"));
   return (
     <div style={{ background: "var(--wh-bg)", border: "1px solid var(--wh-border)" }}>
       <div className="flex items-center">
         <button onClick={() => setOpen((v) => !v)} className="flex-1 min-w-0 flex items-center gap-2 px-3 py-2.5 text-left active:opacity-80">
           <span className="font-display uppercase tracking-wide text-base leading-tight" style={{ color: "var(--wh-accent-gold)" }}>{card.name}</span>
-          {card.fixed && (
+          {isFixed && (
             <span className="fs9 uppercase tracking-widest px-1.5 py-0.5 shrink-0" style={{ background: "var(--wh-surface-alt)", color: "var(--wh-muted)" }}>Fixed</span>
           )}
         </button>
@@ -76,9 +83,8 @@ export default function ObjectivesSection({ army, onUpdate }) {
   const setRole = (id) => onUpdate({ secondary_role: id });
 
   const drawCard = () => {
-    const pool = data?.secondaries || [];
-    if (!pool.length) return;
-    const card = pool[Math.floor(Math.random() * pool.length)];
+    if (!secondaryPool.length) return;
+    const card = secondaryPool[Math.floor(Math.random() * secondaryPool.length)];
     onUpdate({ secondary_draws: [...draws, { id: card.id, role }] });
   };
 
@@ -107,7 +113,7 @@ export default function ObjectivesSection({ army, onUpdate }) {
     }
   }
 
-  const byId = Object.fromEntries((data?.secondaries || []).map((c) => [c.id, c]));
+  const byId = Object.fromEntries(secondaryPool.map((c) => [c.id, c]));
   const drawnCards = draws.map((d) => ({ entry: d, card: byId[d.id] })).filter((x) => x.card);
 
   return (
