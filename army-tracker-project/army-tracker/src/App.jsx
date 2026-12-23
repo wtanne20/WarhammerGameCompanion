@@ -406,10 +406,10 @@ export default function App() {
   const setBattleSize = (size) => setArmy((a) => ({ ...a, battleSize: size }));
   const resetGame = () => {
     setConfirmDialog({
-      message: "Reset wounds and effects for every unit in this army?",
+      message: "Reset wounds, effects and objective cards for this army?",
       confirmLabel: "Reset",
       onConfirm: () => {
-        setArmy((a) => ({ ...a, units: a.units.map((u) => ({ ...u, woundsRemaining: undefined, customEffects: [] })) }));
+        setArmy((a) => ({ ...a, units: a.units.map((u) => ({ ...u, woundsRemaining: undefined, customEffects: [] })), secondary_draws: [], secondary_excluded: [] }));
         setConfirmDialog(null);
       },
     });

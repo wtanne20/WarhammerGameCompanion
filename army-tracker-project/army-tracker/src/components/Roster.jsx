@@ -233,7 +233,7 @@ export default function Roster({
 
         {army.units.length > 0 && (
           <button onClick={onResetGame} className="flex items-center gap-1.5 fs10 uppercase tracking-widest mt-2 py-1 active:opacity-60" style={{ color: "var(--wh-muted)" }}>
-            <RotateCcw size={11} /> Reset wounds &amp; effects for a new game
+            <RotateCcw size={11} /> Reset wounds, effects &amp; objective cards for a new game
           </button>
         )}
       </div>
