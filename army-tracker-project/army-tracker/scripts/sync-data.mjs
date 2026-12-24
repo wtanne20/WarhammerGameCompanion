@@ -1073,6 +1073,11 @@ async function main() {
       legend: stripHtml(e.legend),
       text: stripHtml(e.description),
       matchKeywords: extractKeywords(e.description),
+      // Wahapedia's Enhancements.csv `upgrade` column: true for the "Upgrade"
+      // enhancements that attach to a non-CHARACTER unit instead of a
+      // Character (see isEnhancementEligible in lib/detachments.js). Stored
+      // as a boolean so it survives JSON round-trips cleanly.
+      upgrade: e.upgrade === "true",
     })),
   }));
 

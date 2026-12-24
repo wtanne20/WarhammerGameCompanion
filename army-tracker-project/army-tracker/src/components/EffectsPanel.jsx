@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link2, Unlink, X, Plus, AlertTriangle, HelpCircle } from "lucide-react";
-import { unitMatchesAbility } from "../lib/detachments.js";
+import { unitMatchesAbility, isCharacterUnit, isEpicHero, isEnhancementEligible, enhancementIneligibleReason, enhancementCapStatus } from "../lib/detachments.js";
 import { attachmentRole } from "../lib/catalog.js";
 import { showRule } from "../lib/rules.js";
 import { SectionLabel, AbilityText } from "./shared.jsx";
@@ -20,7 +20,7 @@ function Chip({ active, accent, onClick, children }) {
 // unitMatchesAbility — the user opted into automatic matching knowing it can
 // be wrong or incomplete, so it must never be presented as certain).
 export default function EffectsPanel({
-  unit, armyUnits, detachment, accent, editing = true,
+  unit, armyUnits, detachment, accent, editing = true, army,
   onSetLeader, onSetEnhancement, onAddCustomEffect, onRemoveCustomEffect,
 }) {
   const [note, setNote] = useState("");
@@ -54,6 +54,24 @@ export default function EffectsPanel({
   const matchedAbilities = detachment ? detachment.abilities.filter((a) => unitMatchesAbility(unit, a)) : [];
   const enhancementUsedElsewhere = (id) => armyUnits.some((u) => u.instId !== unit.instId && u.enhancementId === id);
   const selectedEnhancement = detachment?.enhancements?.find((e) => e.id === unit.enhancementId);
+
+  // Enhancement eligibility (lib/detachments.js): Characters take any
+  // non-Upgrade enhancement, other units take only the Upgrade-tagged ones,
+  // Epic Heroes take none. Ineligible options are shown disabled with a note
+  // rather than hidden, so it's clear why they can't be picked here.
+  const canPickEnhancements = isCharacterUnit(unit) || (!isEpicHero(unit) && !!detachment?.enhancements?.some((e) => e.upgrade));
+  // Army-wide cap (lib/detachments.js): the army's configured points decide
+  // how many enhancements it may carry — 2 at Incursion (1000 pts), 4 at
+  // Strike Force (2000 pts). Upgrade extras beyond the first copy per host
+  // don't count. When the cap is full and this unit holds none, new picks
+  // are blocked (the counter shows how close the army is to the limit).
+  const capStatus = enhancementCapStatus(army, detachment?.enhancements);
+  const capFullHere = capStatus.full && !unit.enhancementId;
+  const enhancementNote = isEpicHero(unit)
+    ? "Epic Heroes take no enhancements of their own."
+    : isCharacterUnit(unit)
+      ? "Characters take any enhancement except Upgrade-tagged ones — one per character."
+      : "Only Upgrade-tagged enhancements can be added to a non-Character unit — one per unit.";
   const customEffects = unit.customEffects || [];
 
   const addNote = () => {
@@ -155,28 +173,56 @@ export default function EffectsPanel({
           </div>
         )}
 
-        {isCharacter && detachment && detachment.enhancements.length > 0 && (editing || selectedEnhancement) && (
+        {(canPickEnhancements || selectedEnhancement) && detachment && detachment.enhancements.length > 0 && (editing || selectedEnhancement) && (
           <div className="px-3 py-2" style={{ background: "var(--wh-surface)" }}>
-            <span className="fs11 uppercase tracking-widest" style={{ color: "var(--wh-muted)" }}>Enhancement</span>
+            <div className="flex items-center justify-between gap-2">
+              <span className="fs11 uppercase tracking-widest" style={{ color: "var(--wh-muted)" }}>Enhancement</span>
+              {army && (
+                <span className="fs10 uppercase tracking-widest shrink-0" style={{ color: "var(--wh-muted)" }}>
+                  Enhancements{" "}
+                  <span className="tnum" style={{ color: capStatus.full ? "#D98C4A" : "var(--wh-accent-gold)" }}>
+                    {capStatus.used}/{capStatus.cap}
+                  </span>
+                </span>
+              )}
+            </div>
             {editing && (
-              <div className="flex flex-wrap gap-2 mt-2 items-center">
-                <Chip active={!unit.enhancementId} accent={accent} onClick={() => onSetEnhancement(unit.instId, null)}>
-                  <span className="font-display text-sm">None</span>
-                </Chip>
-                {detachment.enhancements.map((e) => (
-                  <div key={e.id} className="flex items-center gap-1">
-                    <Chip active={unit.enhancementId === e.id} accent={accent} onClick={() => onSetEnhancement(unit.instId, e.id)}>
-                      <div className="font-display text-sm">{e.name}</div>
-                      <div className="fs10 tnum mt-0.5" style={{ color: unit.enhancementId === e.id ? "rgba(232,226,212,0.8)" : "var(--wh-muted)" }}>{e.points} pts{e.source ? ` · ${e.source}` : ""}</div>
-                    </Chip>
-                    {(e.text || e.legend) && (
-                      <button onClick={() => showRule({ title: e.name, text: e.text || e.legend })} className="p-1 active:opacity-60" style={{ color: "var(--wh-muted)" }} aria-label={`What does ${e.name} do?`}>
-                        <HelpCircle size={15} />
-                      </button>
-                    )}
-                  </div>
-                ))}
-              </div>
+              <>
+                <p className="fs10 mt-1.5" style={{ color: "var(--wh-dim)" }}>{enhancementNote}</p>
+                {capFullHere && (
+                  <p className="fs10 mt-1" style={{ color: "#D98C4A" }}>
+                    All {capStatus.cap} enhancement{capStatus.cap === 1 ? "" : "s"} in use — remove one before adding another.
+                  </p>
+                )}
+                <div className="flex flex-wrap gap-2 mt-2 items-center">
+                  <Chip active={!unit.enhancementId} accent={accent} onClick={() => onSetEnhancement(unit.instId, null)}>
+                    <span className="font-display text-sm">None</span>
+                  </Chip>
+                  {detachment.enhancements.map((e) => {
+                    const eligible = isEnhancementEligible(unit, e) && !capFullHere;
+                    const reason = eligible
+                      ? null
+                      : capFullHere && isEnhancementEligible(unit, e)
+                        ? "Army at enhancement cap"
+                        : enhancementIneligibleReason(unit, e);
+                    return (
+                      <div key={e.id} className="flex items-center gap-1">
+                        <Chip active={unit.enhancementId === e.id} accent={accent} onClick={eligible ? () => onSetEnhancement(unit.instId, e.id) : undefined}>
+                          <div className={`font-display text-sm${eligible ? "" : " opacity-45"}`}>{e.name}</div>
+                          <div className="fs10 tnum mt-0.5" style={{ color: unit.enhancementId === e.id ? "rgba(232,226,212,0.8)" : "var(--wh-muted)" }}>
+                            {e.points} pts{e.source ? ` · ${e.source}` : ""}{reason ? ` · ${reason}` : ""}
+                          </div>
+                        </Chip>
+                        {(e.text || e.legend) && (
+                          <button onClick={() => showRule({ title: e.name, text: e.text || e.legend })} className="p-1 active:opacity-60" style={{ color: "var(--wh-muted)" }} aria-label={`What does ${e.name} do?`}>
+                            <HelpCircle size={15} />
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
             )}
             {selectedEnhancement && (
               <div className="mt-2">

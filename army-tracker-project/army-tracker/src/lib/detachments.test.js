@@ -10,6 +10,12 @@ import {
   dpUsed,
   detachmentAvailability,
   combineDetachments,
+  isEpicHero,
+  isCharacterUnit,
+  isEnhancementEligible,
+  enhancementIneligibleReason,
+  enhancementCap,
+  enhancementCapStatus,
 } from "./detachments.js";
 
 // ---------------------------------------------------------------------------
@@ -348,5 +354,141 @@ describe("combineDetachments (merge the army's picks into one detachment)", () =
     combineDetachments([REVEREND, TACTICAL]);
     expect(REVEREND.abilities[0]).not.toHaveProperty("source");
     expect(TACTICAL.abilities[0]).not.toHaveProperty("source");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Enhancement eligibility: characters (non-Epic-Hero) take any enhancement
+// except Upgrade-tagged ones; every other unit takes only Upgrade-tagged
+// ones; Epic Heroes take none at all.
+// ---------------------------------------------------------------------------
+
+const CAPTAIN = { id: "captain", name: "Captain", role: "Characters", keywords: ["Character"] };
+const EPIC_HERO = { id: "celestine", name: "Saint Celestine", role: "Characters", keywords: ["Character", "Epic Hero"] };
+const ELDRAD = { id: "eldrad", name: "Eldrad", role: "Infantry Epic Hero", keywords: ["Epic Hero"] };
+const INTERCESSORS = { id: "intercessors", name: "Intercessor Squad", role: "Battleline", keywords: ["Infantry"] };
+
+const NORMAL_ENH = { id: "e1", name: "Warlord Trait", points: 20, upgrade: false };
+const UPGRADE_ENH = { id: "e2", name: "Relic Blade", points: 15, upgrade: true };
+
+describe("isEpicHero / isCharacterUnit", () => {
+  it("flags units with the Epic Hero keyword, whatever their role", () => {
+    expect(isEpicHero(EPIC_HERO)).toBe(true);
+    expect(isEpicHero(ELDRAD)).toBe(true);
+    expect(isEpicHero(CAPTAIN)).toBe(false);
+    expect(isEpicHero(INTERCESSORS)).toBe(false);
+  });
+
+  it("treats a non-Epic-Hero Characters unit as the only character pick", () => {
+    expect(isCharacterUnit(CAPTAIN)).toBe(true);
+    expect(isCharacterUnit(EPIC_HERO)).toBe(false);
+    expect(isCharacterUnit(ELDRAD)).toBe(false);
+    expect(isCharacterUnit(INTERCESSORS)).toBe(false);
+  });
+});
+
+describe("isEnhancementEligible", () => {
+  it("lets a character take any non-Upgrade enhancement", () => {
+    expect(isEnhancementEligible(CAPTAIN, NORMAL_ENH)).toBe(true);
+  });
+
+  it("blocks an Upgrade-tagged enhancement on a character", () => {
+    expect(isEnhancementEligible(CAPTAIN, UPGRADE_ENH)).toBe(false);
+  });
+
+  it("lets a non-character unit take only Upgrade-tagged enhancements", () => {
+    expect(isEnhancementEligible(INTERCESSORS, UPGRADE_ENH)).toBe(true);
+    expect(isEnhancementEligible(INTERCESSORS, NORMAL_ENH)).toBe(false);
+  });
+
+  it("excludes Epic Heroes from everything, whatever their role", () => {
+    expect(isEnhancementEligible(EPIC_HERO, NORMAL_ENH)).toBe(false);
+    expect(isEnhancementEligible(EPIC_HERO, UPGRADE_ENH)).toBe(false);
+    expect(isEnhancementEligible(ELDRAD, NORMAL_ENH)).toBe(false);
+  });
+
+  it("treats a missing upgrade flag as a normal (character) enhancement", () => {
+    const legacy = { id: "e3", name: "Legacy Trait", points: 10 }; // no upgrade field
+    expect(isEnhancementEligible(CAPTAIN, legacy)).toBe(true);
+    expect(isEnhancementEligible(INTERCESSORS, legacy)).toBe(false);
+  });
+
+  it("returns false for missing inputs", () => {
+    expect(isEnhancementEligible(null, NORMAL_ENH)).toBe(false);
+    expect(isEnhancementEligible(CAPTAIN, null)).toBe(false);
+  });
+});
+
+describe("enhancementIneligibleReason", () => {
+  it("explains each kind of mismatch", () => {
+    expect(enhancementIneligibleReason(CAPTAIN, UPGRADE_ENH)).toContain("Upgrade");
+    expect(enhancementIneligibleReason(INTERCESSORS, NORMAL_ENH)).toBe("Character-only");
+    expect(enhancementIneligibleReason(EPIC_HERO, NORMAL_ENH)).toContain("Epic Hero");
+  });
+
+  it("returns null for an eligible pairing", () => {
+    const reason = (unit, enh) => (isEnhancementEligible(unit, enh) ? null : enhancementIneligibleReason(unit, enh));
+    expect(reason(CAPTAIN, NORMAL_ENH)).toBeNull();
+    expect(reason(INTERCESSORS, UPGRADE_ENH)).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Army-wide enhancement cap: the army's configured points decide how many
+// enhancements it may carry (2 at Incursion/1000 pts, 4 at Strike
+// Force/2000 pts). Upgrade-tagged extras beyond the first copy per host
+// don't count toward the cap.
+// ---------------------------------------------------------------------------
+
+describe("enhancementCap", () => {
+  it("allows 2 enhancements for a 1000-point (Incursion) army", () => {
+    expect(enhancementCap({ battleSize: "incursion" })).toBe(2);
+  });
+
+  it("allows 4 enhancements for a 2000-point (Strike Force) army", () => {
+    expect(enhancementCap({ battleSize: "strike-force" })).toBe(4);
+  });
+
+  it("falls back to the battle size's default (Strike Force → 4)", () => {
+    expect(enhancementCap({})).toBe(4);
+    expect(enhancementCap(undefined)).toBe(4);
+  });
+});
+
+describe("enhancementCapStatus", () => {
+  const ENHS = [NORMAL_ENH, UPGRADE_ENH];
+  const unit = (instId, enhancementId) => ({ instId, enhancementId });
+
+  it("counts each assigned enhancement once and reports the cap", () => {
+    const army = { units: [unit("a", "e1"), unit("b", "e2")] };
+    expect(enhancementCapStatus(army, ENHS)).toEqual({ cap: 4, used: 2, full: false });
+  });
+
+  it("reports full at the cap and blocks further picks", () => {
+    const army = { units: ["a", "b", "c", "d"].map((id, i) => unit(id, `e${i}`)) };
+    expect(enhancementCapStatus(army, ENHS)).toEqual({ cap: 4, used: 4, full: true });
+    // Incursion armies hit the limit after two.
+    const incursion = { battleSize: "incursion", units: [unit("a", "e1"), unit("b", "e2")] };
+    expect(enhancementCapStatus(incursion, ENHS)).toEqual({ cap: 2, used: 2, full: true });
+  });
+
+  it("counts an Upgrade-tagged extra beyond the first copy per host as free", () => {
+    // Two units both carry the same Upgrade enhancement: only the first counts.
+    const army = { units: [unit("a", "e1"), unit("b", "e1")] };
+    expect(enhancementCapStatus(army, ENHS)).toEqual({ cap: 4, used: 1, full: false });
+  });
+
+  it("lets Upgrade extras fill an already-full army without exceeding the cap", () => {
+    // Four normal enhancements (cap reached) plus a second copy of the
+    // Upgrade one: still full at 4/4, the extra doesn't push it over.
+    const army = {
+      units: [unit("a", "e1"), unit("b", "e2"), unit("c", "e3"), unit("d", "e4"), unit("e", "e2")],
+    };
+    expect(enhancementCapStatus(army, ENHS)).toEqual({ cap: 4, used: 4, full: true });
+  });
+
+  it("is zero for an army with no enhancements", () => {
+    expect(enhancementCapStatus({ units: [] }, ENHS)).toEqual({ cap: 4, used: 0, full: false });
+    expect(enhancementCapStatus(undefined, ENHS)).toEqual({ cap: 4, used: 0, full: false });
   });
 });

@@ -30,7 +30,7 @@ function SharedAbilityChips({ label, abilities }) {
 }
 
 export default function Datasheet({
-  unit, armyUnits, detachment, editing = true, onBack, onRemove, onComposition, onPhoto, onWounds,
+  unit, armyUnits, detachment, editing = true, army, onBack, onRemove, onComposition, onPhoto, onWounds,
   onSetLeader, onSetEnhancement, onAddCustomEffect, onRemoveCustomEffect, onToggleWeapon,
 }) {
   const accent = factionAccent(unit.faction);
@@ -110,7 +110,7 @@ export default function Datasheet({
         <WoundTracker unit={unit} onChange={(n) => onWounds(unit.instId, n)} />
       </div>
 
-      <EffectsPanel unit={unit} armyUnits={armyUnits} detachment={detachment} accent={accent} editing={editing}
+      <EffectsPanel unit={unit} armyUnits={armyUnits} detachment={detachment} accent={accent} editing={editing} army={army}
         onSetLeader={onSetLeader} onSetEnhancement={onSetEnhancement}
         onAddCustomEffect={onAddCustomEffect} onRemoveCustomEffect={onRemoveCustomEffect} />
 

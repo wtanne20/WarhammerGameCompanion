@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Plus, RotateCcw, ChevronRight, ChevronDown, ImagePlus, X, HelpCircle } from "lucide-react";
 import { BATTLE_SIZES, battleSize, dpUsed } from "../lib/detachments.js";
-import { armyPoints, factionAccent, isEnhancementSelected, armyEnhancementPoints } from "../lib/catalog.js";
+import { armyPoints, factionAccent, armyEnhancementPoints } from "../lib/catalog.js";
 import { showRule } from "../lib/rules.js";
 import { isLibraryIcon } from "../lib/icons.js";
 import { withBase } from "../lib/paths.js";
@@ -57,10 +57,9 @@ function groupByRole(units) {
   return [...known, ...rest].map((category) => [category, groups.get(category).sort((a, b) => a.name.localeCompare(b.name))]);
 }
 
-function DetachmentCard({ detachment, playing, onRemove, accent, army, onToggleEnhancement }) {
+function DetachmentCard({ detachment, playing, onRemove, accent }) {
   const [expanded, setExpanded] = useState(false);
   const enhancements = detachment.enhancements || [];
-  const selectedCount = enhancements.filter((e) => isEnhancementSelected(army, e.id)).length;
   return (
     <div style={{ background: "var(--wh-surface)" }}>
       <div className="w-full flex items-center gap-2 pr-2">
@@ -68,8 +67,8 @@ function DetachmentCard({ detachment, playing, onRemove, accent, army, onToggleE
           <span className="font-display text-base tnum shrink-0 px-1.5" style={{ color: "var(--wh-accent-gold)", border: "1px solid var(--wh-border)" }}>{detachment.dp ?? "?"}</span>
           <span className="font-display uppercase tracking-wide text-base truncate">{detachment.name}</span>
           {enhancements.length > 0 && (
-            <span className="fs9 uppercase tracking-widest shrink-0" style={{ color: selectedCount ? "var(--wh-accent-gold)" : "var(--wh-muted)" }}>
-              +{selectedCount}/{enhancements.length}
+            <span className="fs9 uppercase tracking-widest shrink-0" style={{ color: "var(--wh-muted)" }}>
+              {enhancements.length} enhancement{enhancements.length === 1 ? "" : "s"}
             </span>
           )}
           <span className="ml-auto shrink-0" style={{ color: "var(--wh-muted)" }}>{expanded ? <ChevronDown size={18} /> : <ChevronRight size={18} />}</span>
@@ -93,32 +92,19 @@ function DetachmentCard({ detachment, playing, onRemove, accent, army, onToggleE
             <div className="pt-2" style={{ borderTop: "1px solid var(--wh-border)" }}>
               <div className="fs10 uppercase tracking-widest mb-2" style={{ color: "var(--wh-muted)" }}>Enhancements</div>
               <div className="flex flex-wrap gap-2 items-center">
-                {enhancements.map((e) => {
-                  const selected = isEnhancementSelected(army, e.id);
-                  const chipStyle = { background: selected ? accent : "var(--wh-surface-alt)", color: selected ? "var(--wh-text)" : "var(--wh-text-body)" };
-                  const chipInner = (
-                    <>
+                {enhancements.map((e) => (
+                  <div key={e.id} className="flex items-center gap-1">
+                    <span className="text-left px-3 py-2" style={{ background: "var(--wh-surface-alt)", color: "var(--wh-text-body)" }}>
                       <div className="font-display text-sm">{e.name}</div>
-                      <div className="fs10 tnum mt-0.5" style={{ color: selected ? "rgba(232,226,212,0.8)" : "var(--wh-muted)" }}>{e.points} pts</div>
-                    </>
-                  );
-                  return (
-                    <div key={e.id} className="flex items-center gap-1">
-                      {!playing ? (
-                        <button onClick={() => onToggleEnhancement(e.id)} className="text-left px-3 py-2 active:opacity-80" style={chipStyle}>
-                          {chipInner}
-                        </button>
-                      ) : (
-                        <span className="text-left px-3 py-2" style={{ ...chipStyle, opacity: selected ? 1 : 0.5 }}>{chipInner}</span>
-                      )}
-                      {(e.text || e.legend) && (
-                        <button onClick={() => showRule({ title: e.name, text: e.text || e.legend })} className="p-1 active:opacity-60" style={{ color: "var(--wh-muted)" }} aria-label={`What does ${e.name} do?`}>
-                          <HelpCircle size={15} />
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
+                      <div className="fs10 tnum mt-0.5" style={{ color: "var(--wh-muted)" }}>{e.points} pts</div>
+                    </span>
+                    {(e.text || e.legend) && (
+                      <button onClick={() => showRule({ title: e.name, text: e.text || e.legend })} className="p-1 active:opacity-60" style={{ color: "var(--wh-muted)" }} aria-label={`What does ${e.name} do?`}>
+                        <HelpCircle size={15} />
+                      </button>
+                    )}
+                  </div>
+                ))}
               </div>
             </div>
           )}
@@ -130,7 +116,7 @@ function DetachmentCard({ detachment, playing, onRemove, accent, army, onToggleE
 
 // Battle size sets the detachment-point budget (lib/detachments.js); the
 // army's detachments are listed under it with their DP cost.
-function DetachmentsSection({ army, detachments, playing, onOpenDetachmentPicker, onRemoveDetachment, onSetBattleSize, onToggleEnhancement, accent }) {
+function DetachmentsSection({ army, detachments, playing, onOpenDetachmentPicker, onRemoveDetachment, onSetBattleSize, accent }) {
   const size = battleSize(army);
   const used = dpUsed(detachments);
   const canAdd = detachments.length === 0 || used < size.dp;
@@ -154,7 +140,7 @@ function DetachmentsSection({ army, detachments, playing, onOpenDetachmentPicker
         )}
       </div>
       {detachments.map((d) => (
-        <DetachmentCard key={d.id} detachment={d} playing={playing} onRemove={onRemoveDetachment} accent={accent} army={army} onToggleEnhancement={onToggleEnhancement} />
+        <DetachmentCard key={d.id} detachment={d} playing={playing} onRemove={onRemoveDetachment} accent={accent} />
       ))}
       {!playing && canAdd && (
         <button onClick={onOpenDetachmentPicker} className="w-full flex items-center justify-between px-4 py-3 active:opacity-80" style={{ background: "var(--wh-surface)" }}>
@@ -181,7 +167,7 @@ function ModeToggle({ playing, onChange }) {
 }
 
 export default function Roster({
-  army, detachments, stratagems, onRename, onSelect, onAdd, onOpenDetachmentPicker, onRemoveDetachment, onSetBattleSize, onToggleEnhancement,
+  army, detachments, stratagems, onRename, onSelect, onAdd, onOpenDetachmentPicker, onRemoveDetachment, onSetBattleSize,
   onResetGame, onSetMode, onOpenIconPicker, onUpdate,
   selectedUnitId, fixedAddButton = true, onDuplicateUnit, onDeleteUnit,
 }) {
@@ -224,7 +210,7 @@ export default function Roster({
       <div className="px-4 pt-4">
         {(detachments.length > 0 || !playing) && (
           <DetachmentsSection army={army} detachments={detachments} playing={playing} accent={accent}
-            onOpenDetachmentPicker={onOpenDetachmentPicker} onRemoveDetachment={onRemoveDetachment} onSetBattleSize={onSetBattleSize} onToggleEnhancement={onToggleEnhancement} />
+            onOpenDetachmentPicker={onOpenDetachmentPicker} onRemoveDetachment={onRemoveDetachment} onSetBattleSize={onSetBattleSize} />
         )}
 
         <div className="mt-2">

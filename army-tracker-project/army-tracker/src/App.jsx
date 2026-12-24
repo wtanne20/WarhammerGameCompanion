@@ -437,7 +437,8 @@ export default function App() {
       units: assignEnhancement(a.units, enhancementId, instId).map((u) => (u.instId === instId ? { ...u, enhancementId, enhancementPoints } : u)),
     }));
   };
-  // Army-level enhancement selection (the checkboxes in the detachment card).
+  // Army-level enhancement selection (currently only set programmatically;
+  // the detachment section lists enhancements as info-only).
   // Toggles an {id, points} entry on army.selectedEnhancements. Points are
   // frozen at selection time so the total is self-contained (see
   // armyEnhancementPoints); it's never double-counted with a unit assignment.
@@ -518,6 +519,7 @@ export default function App() {
 
       {selectedUnit && !isWide ? (
         <Datasheet unit={selectedUnit} armyUnits={army.units} detachment={detachment} editing={(army.mode || "edit") === "edit"}
+          army={army}
           onBack={() => setSelectedUnitId(null)}
           onRemove={() => removeUnit(selectedUnit.instId)}
           onComposition={(index) => setComposition(selectedUnit.instId, index)}
@@ -548,7 +550,7 @@ export default function App() {
                 <div className="flex" style={{ height: "calc(100vh - 64px)" }}>
                   <div className="overflow-y-auto shrink-0" style={{ width: 400, borderRight: "1px solid var(--wh-border)" }}>
                     <Roster army={army} detachments={selectedDetachments} stratagems={stratagems}
-                      onRemoveDetachment={toggleDetachment} onSetBattleSize={setBattleSize} onToggleEnhancement={toggleEnhancement}
+                      onRemoveDetachment={toggleDetachment} onSetBattleSize={setBattleSize}
                       onRename={(name) => setArmy((a) => ({ ...a, name }))}
                       onSelect={setSelectedUnitId}
                       onAdd={() => setAdding(true)}
@@ -565,6 +567,7 @@ export default function App() {
                   <div className="flex-1 overflow-y-auto">
                     {selectedUnit ? (
                       <Datasheet unit={selectedUnit} armyUnits={army.units} detachment={detachment} editing={(army.mode || "edit") === "edit"}
+                        army={army}
                         onBack={() => setSelectedUnitId(null)}
                         onRemove={() => removeUnit(selectedUnit.instId)}
                         onComposition={(index) => setComposition(selectedUnit.instId, index)}
@@ -586,7 +589,7 @@ export default function App() {
                 </div>
               ) : (
                 <Roster army={army} detachments={selectedDetachments} stratagems={stratagems}
-                      onRemoveDetachment={toggleDetachment} onSetBattleSize={setBattleSize} onToggleEnhancement={toggleEnhancement}
+                      onRemoveDetachment={toggleDetachment} onSetBattleSize={setBattleSize}
                   onRename={(name) => setArmy((a) => ({ ...a, name }))}
                   onSelect={setSelectedUnitId}
                   onAdd={() => setAdding(true)}

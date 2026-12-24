@@ -52,6 +52,72 @@ export function unitMatchesAbility(unit, ability) {
   });
 }
 
+// ---- Enhancement eligibility ----------------------------------------------
+// The rules: an enhancement goes on a CHARACTER model/leader (max one per
+// character), unless it's tagged "Upgrade" — those attach to a non-CHARACTER
+// unit instead. Epic Heroes are Characters but take no enhancements of their
+// own (they're excluded from character picks).
+
+export function isEpicHero(unit) {
+  return (unit.keywords || []).includes("Epic Hero");
+}
+
+// A unit that can carry a normal (non-upgrade) enhancement: a Character
+// role, minus Epic Heroes. Epic Heroes are also flagged by the "Epic Hero"
+// keyword on units whose role isn't Characters (e.g. "Infantry Epic Hero"),
+// so the keyword check covers both.
+export function isCharacterUnit(unit) {
+  return unit.role === "Characters" && !isEpicHero(unit);
+}
+
+// Pure: is this enhancement allowed on this unit? Characters take anything
+// that isn't an Upgrade; every other unit (except Epic Heroes, which take
+// nothing) takes only the Upgrade-tagged ones.
+export function isEnhancementEligible(unit, enhancement) {
+  if (!unit || !enhancement) return false;
+  if (isEpicHero(unit)) return false;
+  return unit.role === "Characters" ? !enhancement.upgrade : !!enhancement.upgrade;
+}
+
+// Why a unit can't take this enhancement — null when it's eligible. Used to
+// annotate the disabled options in the picker rather than hiding them.
+export function enhancementIneligibleReason(unit, enhancement) {
+  if (isEpicHero(unit)) return "Epic Heroes take no enhancements";
+  if (unit.role === "Characters") return "Upgrade — for non-Character units";
+  return "Character-only";
+}
+
+// ---- Army-wide enhancement cap ---------------------------------------------
+// The army's configured points decide how many enhancements it may carry:
+// 2 at Incursion (1000 pts), 4 at Strike Force (2000 pts). Upgrade-tagged
+// extras beyond the first copy per host don't count toward the cap — only
+// the first assignment of each enhancement does.
+
+export function enhancementCap(army) {
+  return battleSize(army)?.points === 1000 ? 2 : 4;
+}
+
+// How many of the army's enhancements count toward the cap, and whether the
+// cap is full. `enhancements` is the army's (possibly combined) detachment
+// enhancement list, used only to read each assignment's Upgrade tag: the
+// first unit carrying an enhancement counts, any extra copies of the same
+// Upgrade-tagged enhancement beyond it don't.
+export function enhancementCapStatus(army, enhancements) {
+  const cap = enhancementCap(army);
+  const upgradeById = new Map((enhancements || []).map((e) => [e.id, !!e.upgrade]));
+  const seen = new Set();
+  let used = 0;
+  for (const u of army?.units || []) {
+    if (!u.enhancementId || seen.has(u.enhancementId)) continue;
+    seen.add(u.enhancementId);
+    // An Upgrade-tagged enhancement is a per-unit add-on: only its first
+    // copy counts, and extra copies beyond that are free.
+    if (upgradeById.get(u.enhancementId) && used >= cap) continue;
+    used += 1;
+  }
+  return { cap, used, full: used >= cap };
+}
+
 // ---- 11th edition: several detachments per army ---------------------------
 // Each detachment costs 1-3 detachment points (dp, from Wahapedia's
 // Detachments.csv), spent from a budget set by the battle size: 2 DP at
