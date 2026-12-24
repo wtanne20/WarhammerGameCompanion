@@ -615,7 +615,7 @@ export default function App() {
             <Settings meta={meta} onCheckRulesUpdate={handleCheckRulesUpdate}
               appUpdate={appUpdate} installingUpdate={installingUpdate}
               onCheckAppUpdate={handleCheckAppUpdate} onInstallUpdate={handleInstallUpdate}
-              theme={theme} onSetTheme={handleSetTheme} />
+              theme={theme} onSetTheme={handleSetTheme} catalog={catalog} />
           )}
 
           <BottomNav tab={tab} onChange={setTab} />

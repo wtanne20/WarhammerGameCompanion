@@ -4,6 +4,7 @@ import { App as CapacitorApp } from "@capacitor/app";
 import { Check } from "lucide-react";
 import { SectionLabel, formatSyncDate } from "./shared.jsx";
 import { THEMES } from "../lib/theme.js";
+import { exportUnitImagesZip } from "../lib/unitImages.js";
 
 function Row({ label, description, right }) {
   return (
@@ -155,6 +156,66 @@ function ThemePicker({ theme, onSetTheme }) {
   );
 }
 
+// "Export unit images": zips every photo used by an owned unit (each entry
+// "<unit name>_preview.<ext>", see lib/unitImages.js) and hands it over the
+// same way shareArmy does — native Share sheet on Android, a plain browser
+// download everywhere else.
+function ExportImagesRow({ catalog }) {
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState(null); // "done" | "empty" | "error" | null
+
+  const handleExport = async () => {
+    setBusy(true);
+    setStatus(null);
+    try {
+      const blob = await exportUnitImagesZip(catalog);
+      const fileName = "unit-images.zip";
+      if (Capacitor.isNativePlatform()) {
+        // Share.writeFile wants base64 text, not a Blob — read the zip back.
+        const b64 = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result).split(",")[1]);
+          reader.onerror = () => reject(reader.error);
+          reader.readAsDataURL(blob);
+        });
+        const { Filesystem, Directory } = await import("@capacitor/filesystem");
+        const { Share } = await import("@capacitor/share");
+        const written = await Filesystem.writeFile({ path: fileName, data: b64, directory: Directory.Cache });
+        await Share.share({ title: "Unit images", dialogTitle: "Export unit images", url: written.uri });
+      } else {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      }
+      setStatus("done");
+    } catch (err) {
+      setStatus(err?.message === "No unit images to export yet." ? "empty" : "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <Row label="Export unit images"
+        description="Zip every photo used by an owned unit, one file per unit"
+        right={
+          <ActionButton onClick={handleExport} disabled={busy}>
+            {busy ? "Zipping…" : "Export zip"}
+          </ActionButton>
+        } />
+      {status === "done" && <StatusLine tone="good">Zip downloaded.</StatusLine>}
+      {status === "empty" && <StatusLine>Add photos to your owned units first (My Units tab).</StatusLine>}
+      {status === "error" && <StatusLine tone="bad">Couldn't build the zip — try again.</StatusLine>}
+    </>
+  );
+}
+
 function SettingsSection({ title, children }) {
   return (
     <section className="px-4 pt-6">
@@ -164,7 +225,7 @@ function SettingsSection({ title, children }) {
   );
 }
 
-export default function Settings({ meta, onCheckRulesUpdate, appUpdate, installingUpdate, onCheckAppUpdate, onInstallUpdate, theme, onSetTheme }) {
+export default function Settings({ meta, onCheckRulesUpdate, appUpdate, installingUpdate, onCheckAppUpdate, onInstallUpdate, theme, onSetTheme, catalog = [] }) {
   return (
     <div className="pb-24 max-w-xl mx-auto">
       <header className="sticky top-0 z-10 px-5 pt-6 pb-4 border-b" style={{ background: "var(--wh-bg)", borderColor: "var(--wh-border)" }}>
@@ -180,6 +241,10 @@ export default function Settings({ meta, onCheckRulesUpdate, appUpdate, installi
 
       <SettingsSection title="Appearance">
         <ThemePicker theme={theme} onSetTheme={onSetTheme} />
+      </SettingsSection>
+
+      <SettingsSection title="Export">
+        <ExportImagesRow catalog={catalog} />
       </SettingsSection>
 
       <SettingsSection title="About">
