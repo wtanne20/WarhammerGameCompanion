@@ -35,7 +35,8 @@ export default function Datasheet({
 }) {
   const accent = factionAccent(unit.faction);
   // The "add/change photo" flow is the shared PhotoFlow component; mounting
-  // it opens the source chooser. onPhoto saves to this instance, then
+  // it opens the source chooser. onPhoto(dataUrl) saves to this instance
+  // (App already binds the instId, so only the image is passed), then
   // onDone unmounts the flow (and the photo is already persisted by App).
   const [photoOpen, setPhotoOpen] = useState(false);
   const abilities = unit.abilities || [];
@@ -99,7 +100,7 @@ export default function Datasheet({
       </div>
 
       {photoOpen && (
-        <PhotoFlow unitName={unit.name} onPick={(dataUrl) => onPhoto(unit.instId, dataUrl)} onDone={() => setPhotoOpen(false)} />
+        <PhotoFlow unitName={unit.name} onPick={(dataUrl) => onPhoto(dataUrl)} onDone={() => setPhotoOpen(false)} />
       )}
 
       <div className="px-3 pt-4">

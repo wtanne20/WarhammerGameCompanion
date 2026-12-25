@@ -116,7 +116,11 @@ export async function loadArmy(id) {
     army.units.map(async (u) => {
       try {
         const p = await window.storage.get(photoKey(u.instId));
-        if (p && p.value) u.photo = p.value;
+        // Only real image data URLs count as photos. Builds before 0.9.4
+        // saved the unit's instId string here instead of the image (see
+        // Datasheet's onPhoto), so ignore anything else and fall back to
+        // the placeholder rather than a broken image.
+        if (p && typeof p.value === "string" && p.value.startsWith("data:")) u.photo = p.value;
       } catch { /* no photo yet */ }
     })
   );
