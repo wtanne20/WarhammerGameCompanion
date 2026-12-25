@@ -20,6 +20,7 @@ import {
   warlordIneligibleReason,
   warlordUnit,
   warlordHintNeeded,
+  warlordBenefits,
 } from "./detachments.js";
 
 // ---------------------------------------------------------------------------
@@ -564,5 +565,28 @@ describe("warlordHintNeeded", () => {
   it("is true when an Epic Hero with the Characters role is the only candidate", () => {
     // e.g. Adrax Agatone: Epic Heroes can be Warlord, so the hint fires.
     expect(warlordHintNeeded({ units: [{ ...EPIC_HERO, instId: "c" }] })).toBe(true);
+  });
+});
+
+describe("warlordBenefits", () => {
+  it("lists abilities that work while the unit is the Warlord, flagging CP gain", () => {
+    const u = { abilities: [
+      { name: "Strategic Commander", text: "At the start of the battle round, if a model with this ability is your WARLORD, gain 1CP." },
+      { name: "Malign Presence (Aura)", text: "If this model is your WARLORD, each time your opponent targets a unit from their army with a Stratagem, if that unit is within 12\" of this model, increase the cost of that use of that Stratagem by 1CP." },
+      { name: "Deep Strike", text: "This unit can be set up in Reserves." },
+    ] };
+    expect(warlordBenefits(u)).toEqual([
+      { name: "Strategic Commander", text: u.abilities[0].text, cp: true },
+      { name: "Malign Presence (Aura)", text: u.abilities[1].text, cp: false },
+    ]);
+  });
+  it("leaves out Warlord restrictions and handles units with no abilities", () => {
+    const u = { abilities: [
+      { name: "LONER", text: "This model cannot be selected as your WARLORD." },
+      { name: "SUPREME COMMANDER", text: "If this model is in your army, it must be your Warlord." },
+    ] };
+    expect(warlordBenefits(u)).toEqual([]);
+    expect(warlordBenefits({})).toEqual([]);
+    expect(warlordBenefits(null)).toEqual([]);
   });
 });

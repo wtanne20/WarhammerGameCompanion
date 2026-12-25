@@ -121,6 +121,23 @@ export function warlordUnit(army) {
   return (army.units || []).find((u) => u.instId === army.warlordInstId) || null;
 }
 
+// What being the Warlord gives this unit: its datasheet abilities that only
+// work while it is your WARLORD (e.g. Strategic Commander, Da Boss,
+// Transhuman Strategist: "if a model with this ability is your WARLORD, gain
+// 1CP"). Restrictions ("cannot be your WARLORD", "must be your Warlord")
+// aren't benefits and are left out. cp flags the CP-generating ones, which
+// per 11e §07.01 (Dec 2026 errata) don't pay out while the Warlord is
+// destroyed.
+export function warlordBenefits(unit) {
+  return (unit?.abilities || [])
+    .filter((a) => {
+      const t = String(a.text || "");
+      if (!/\bis your warlord\b/i.test(t)) return false;
+      return !/\b(cannot|can't|must) be (selected )?(to be |as )?your warlord\b/i.test(t);
+    })
+    .map((a) => ({ name: a.name, text: a.text, cp: /\bgain \d+\s*CP\b/i.test(a.text) }));
+}
+
 // When to show the "no Warlord yet?" hint: an army that has at least one
 // eligible character but no warlord set. Non-blocking — purely a suggestion.
 export function warlordHintNeeded(army) {

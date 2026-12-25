@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Plus, RotateCcw, ChevronRight, ChevronDown, ImagePlus, X, HelpCircle } from "lucide-react";
-import { BATTLE_SIZES, battleSize, dpUsed, warlordUnit, warlordHintNeeded, WARLORD_RULE } from "../lib/detachments.js";
+import { BATTLE_SIZES, battleSize, dpUsed, warlordUnit, warlordBenefits, warlordHintNeeded, WARLORD_RULE } from "../lib/detachments.js";
 import { armyPoints, factionAccent, armyEnhancementPoints } from "../lib/catalog.js";
 import { showRule } from "../lib/rules.js";
 import { isLibraryIcon } from "../lib/icons.js";
@@ -182,6 +182,7 @@ export default function Roster({
   const showWarlordHint = !hintDismissed && warlordHintNeeded(army);
   // When set, the overview shows a plain "WARLORD — name" line instead.
   const currentWarlord = warlordUnit(army);
+  const warlordPerks = currentWarlord ? warlordBenefits(currentWarlord) : [];
 
   return (
     <div className={fixedAddButton ? "pb-44 max-w-xl mx-auto" : "pb-6"}>
@@ -232,12 +233,29 @@ export default function Roster({
 
       <div className="px-4 pt-4">
         {currentWarlord ? (
-          <div className="mb-3 px-3 py-2 flex items-center gap-2" style={{ background: "var(--wh-surface)", borderLeft: "3px solid var(--wh-accent-gold)" }}>
-            <span className="fs10 uppercase tracking-widest shrink-0" style={{ color: "var(--wh-accent-gold)" }}>Warlord</span>
-            <span className="fs10 shrink-0" style={{ color: "var(--wh-muted)" }}>—</span>
-            <button onClick={() => onSelect(currentWarlord.instId)} className="flex-1 min-w-0 text-left font-display uppercase tracking-wide text-sm truncate active:opacity-70" style={{ color: "var(--wh-text)" }}>
-              {currentWarlord.name}
-            </button>
+          <div className="mb-3 px-3 py-2" style={{ background: "var(--wh-surface)", borderLeft: "3px solid var(--wh-accent-gold)" }}>
+            <div className="flex items-center gap-2">
+              <span className="fs10 uppercase tracking-widest shrink-0" style={{ color: "var(--wh-accent-gold)" }}>Warlord</span>
+              <span className="fs10 shrink-0" style={{ color: "var(--wh-muted)" }}>—</span>
+              <button onClick={() => onSelect(currentWarlord.instId)} className="flex-1 min-w-0 text-left font-display uppercase tracking-wide text-sm truncate active:opacity-70" style={{ color: "var(--wh-text)" }}>
+                {currentWarlord.name}
+              </button>
+            </div>
+            {warlordPerks.length > 0 ? (
+              <div className="mt-1.5 space-y-1">
+                {warlordPerks.map((b) => (
+                  <button key={b.name} onClick={() => showRule({ title: b.name, text: b.text })} className="block w-full text-left fs11 active:opacity-70" style={{ color: "var(--wh-text-body)" }}>
+                    <span className="font-semibold" style={{ color: "var(--wh-accent-gold)" }}>{b.name}.</span>{" "}
+                    {b.text}
+                    {b.cp && <span style={{ color: "var(--wh-muted)" }}> Not while your Warlord is destroyed.</span>}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p className="fs11 mt-1" style={{ color: "var(--wh-muted)" }}>
+                No ability on this datasheet works off being the Warlord.
+              </p>
+            )}
           </div>
         ) : showWarlordHint && (
           <div className="mb-3 px-3 py-2 flex items-center gap-2" style={{ background: "var(--wh-surface)", borderLeft: "3px solid var(--wh-accent-gold)" }}>
