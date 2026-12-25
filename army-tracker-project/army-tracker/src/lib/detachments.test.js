@@ -498,9 +498,10 @@ describe("enhancementCapStatus", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Warlord (11e §25): an optional pick — a Characters-role unit that isn't an
-// Epic Hero. Stored as army.warlordInstId; the hint only fires when the army
-// has eligible characters but no warlord set.
+// Warlord (11e §25): an optional pick — any Characters-role unit, Epic Heroes
+// included (§25.04 only requires the CHARACTER role). Stored as
+// army.warlordInstId; the hint only fires when the army has eligible
+// characters but no warlord set.
 // ---------------------------------------------------------------------------
 
 describe("isWarlordEligible / warlordIneligibleReason", () => {
@@ -509,11 +510,13 @@ describe("isWarlordEligible / warlordIneligibleReason", () => {
     expect(warlordIneligibleReason(CAPTAIN)).toBeNull();
   });
 
-  it("excludes Epic Heroes, whatever their role", () => {
-    expect(isWarlordEligible(EPIC_HERO)).toBe(false);
-    expect(isWarlordEligible(ELDRAD)).toBe(false);
-    expect(warlordIneligibleReason(EPIC_HERO)).toContain("Epic Hero");
-    expect(warlordIneligibleReason(ELDRAD)).toContain("Epic Hero");
+  it("allows Epic Heroes, whatever their role", () => {
+    // §25.04: only the CHARACTER role is required — Epic Heroes like Adrax
+    // Agatone can be the Warlord (unlike enhancements, which they can't take).
+    expect(isWarlordEligible(EPIC_HERO)).toBe(true);
+    expect(warlordIneligibleReason(EPIC_HERO)).toBeNull();
+    expect(isWarlordEligible(ELDRAD)).toBe(false); // role isn't "Characters"
+    expect(warlordIneligibleReason(ELDRAD)).toBe("Characters only");
   });
 
   it("excludes every other role", () => {
@@ -550,10 +553,16 @@ describe("warlordHintNeeded", () => {
     expect(warlordHintNeeded({ warlordInstId: "gone", units: [{ ...CAPTAIN, instId: "a" }] })).toBe(true);
   });
 
-  it("is false with no characters, or only Epic Heroes", () => {
+  it("is false with no Characters-role units at all", () => {
     expect(warlordHintNeeded({ units: [{ ...INTERCESSORS, instId: "b" }] })).toBe(false);
-    expect(warlordHintNeeded({ units: [{ ...EPIC_HERO, instId: "c" }, { ...ELDRAD, instId: "d" }] })).toBe(false);
+    // ELDRAD alone has role "Infantry Epic Hero" — not Characters.
+    expect(warlordHintNeeded({ units: [{ ...ELDRAD, instId: "d" }] })).toBe(false);
     expect(warlordHintNeeded({ units: [] })).toBe(false);
     expect(warlordHintNeeded(undefined)).toBe(false);
+  });
+
+  it("is true when an Epic Hero with the Characters role is the only candidate", () => {
+    // e.g. Adrax Agatone: Epic Heroes can be Warlord, so the hint fires.
+    expect(warlordHintNeeded({ units: [{ ...EPIC_HERO, instId: "c" }] })).toBe(true);
   });
 });

@@ -89,26 +89,27 @@ export function enhancementIneligibleReason(unit, enhancement) {
 
 // ---- Warlord (11e §25 Muster Armies) ---------------------------------------
 // An army may name one WARLORD: pick a CHARACTER unit with the army's faction
-// keyword and that model gains the WARLORD keyword for the battle. Epic Heroes
-// (~18 of them, e.g. the named characters flagged "Epic Hero") can't be the
-// Warlord. The app treats the choice as optional — it's stored as
-// army.warlordInstId and only ever suggested, never required.
+// keyword and that model gains the WARLORD keyword for the battle. Per §25.04
+// that's all it takes — Epic Heroes (e.g. Adrax Agatone) CAN be the Warlord;
+// only enhancements are blocked for them. The app treats the choice as
+// optional — it's stored as army.warlordInstId and only ever suggested, never
+// required.
 
 export const WARLORD_RULE = {
   title: "Warlord",
-  text: "Before the battle, pick one CHARACTER unit with the same faction keyword as your army to be your WARLORD — that model gains the WARLORD keyword for the battle (11e edition §25 Muster Armies). Epic Heroes can't be your Warlord. The choice is optional: an army without a Warlord plays fine.",
+  text: "Before the battle, pick one CHARACTER unit with the same faction keyword as your army to be your WARLORD — that model gains the WARLORD keyword for the battle (11e edition §25 Muster Armies). Epic Heroes can be your Warlord too. The choice is optional: an army without a Warlord plays fine.",
 };
 
-// Same rule as enhancement eligibility, minus the Upgrade distinction: a
-// Characters-role unit that isn't an Epic Hero.
+// A Characters-role unit — Epic Heroes included, since §25.04 only requires
+// the CHARACTER role (unlike enhancements, which Epic Heroes are excluded
+// from).
 export function isWarlordEligible(unit) {
-  return isCharacterUnit(unit);
+  return unit.role === "Characters";
 }
 
 // Why a unit can't be the Warlord — null when it can. Used to annotate the
 // datasheet button rather than hiding it.
 export function warlordIneligibleReason(unit) {
-  if (isEpicHero(unit)) return "Epic Heroes can't be your Warlord";
   if (unit.role === "Characters") return null;
   return "Characters only";
 }

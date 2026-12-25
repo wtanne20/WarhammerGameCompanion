@@ -74,9 +74,10 @@ export default function EffectsPanel({
       : "Only Upgrade-tagged enhancements can be added to a non-Character unit — one per unit.";
   const customEffects = unit.customEffects || [];
 
-  // Warlord (11e §25): an optional pick — a Characters-role unit that isn't
-  // an Epic Hero. Shown on the character's own sheet; ineligible cases get a
-  // disabled button with the reason, matching the enhancement picker.
+  // Warlord (11e §25): an optional pick — any Characters-role unit, Epic
+  // Heroes included (§25.04 only requires the CHARACTER role). Shown on the
+  // character's own sheet; ineligible cases get a disabled button with the
+  // reason, matching the enhancement picker.
   const isWarlord = !!army && army.warlordInstId === unit.instId;
   const warlordEligible = isWarlordEligible(unit);
   const warlordReason = warlordIneligibleReason(unit);
