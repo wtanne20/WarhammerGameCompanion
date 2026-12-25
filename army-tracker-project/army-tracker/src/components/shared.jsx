@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useState } from "react";
-import { Link2, Copy, Trash2, X, Crown } from "lucide-react";
+import { Link2, Copy, Trash2, X } from "lucide-react";
 import { factionAccent, unitPoints, compositionOption, currentWounds, maxWounds, modelWounds } from "../lib/catalog.js";
 import { parseWeaponAbilities } from "../lib/weaponAbilities.js";
 import { showRule, onShowRule, lookupRule, tokenizeRulesText, STAT_RULES } from "../lib/rules.js";
@@ -324,7 +324,7 @@ export function WeaponTable({ title, weapons, ranged, icon, accent, isCarried, o
   );
 }
 
-export function UnitTile({ unit, armyUnits = [], selected = false, editing = false, warlord = false, canSetWarlord = false, onClick, onDuplicate, onDelete, onSetWarlord }) {
+export function UnitTile({ unit, armyUnits = [], selected = false, editing = false, warlord = false, onClick, onDuplicate, onDelete }) {
   const accent = factionAccent(unit.faction);
   const opt = compositionOption(unit);
   const wounds = currentWounds(unit);
@@ -410,16 +410,6 @@ export function UnitTile({ unit, armyUnits = [], selected = false, editing = fal
           )}
         </div>
       </button>
-      {editing && (canSetWarlord || onSetWarlord) && (
-        <div className="flex flex-col shrink-0" style={{ width: 40, borderLeft: "1px solid var(--wh-bg)" }}>
-          <button onClick={(e) => { e.stopPropagation(); onSetWarlord(); }}
-            className="flex-1 flex items-center justify-center active:opacity-70"
-            title={warlord ? "Warlord" : "Set as Warlord"} aria-label={warlord ? "Warlord" : "Set as Warlord"}
-            style={{ color: warlord ? "var(--wh-accent-gold)" : "var(--wh-muted)", background: warlord ? "var(--wh-surface-alt)" : undefined }}>
-            <Crown size={15} fill={warlord ? "currentColor" : "none"} />
-          </button>
-        </div>
-      )}
       {editing && (
         <div className="flex flex-col shrink-0" style={{ width: 40, borderLeft: "1px solid var(--wh-bg)" }}>
           <button onClick={(e) => { e.stopPropagation(); onDuplicate && onDuplicate(); }}

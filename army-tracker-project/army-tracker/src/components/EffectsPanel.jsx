@@ -248,21 +248,28 @@ export default function EffectsPanel({
         {editing && onSetWarlord && unit.role === "Characters" && (
           <div className="px-3 py-2" style={{ background: "var(--wh-surface)" }}>
             <div className="flex items-center justify-between gap-2">
-              <span className="fs11 uppercase tracking-widest" style={{ color: "var(--wh-muted)" }}>Warlord</span>
+              <span className="fs11 uppercase tracking-widest" style={{ color: "var(--wh-accent-gold)" }}>Warlord</span>
               <button onClick={() => showRule(WARLORD_RULE)} className="p-0.5 active:opacity-60 shrink-0" style={{ color: "var(--wh-muted)" }} aria-label="What is the Warlord rule?">
                 <HelpCircle size={14} />
               </button>
             </div>
             <div className="flex flex-wrap gap-2 mt-2 items-center">
-              <Chip active={isWarlord} accent={accent} onClick={warlordEligible ? () => onSetWarlord(unit.instId) : undefined}>
-                <div className={`font-display text-sm${warlordEligible ? "" : " opacity-45"}`}>{isWarlord ? "WARLORD ✓" : "Set as Warlord"}</div>
-              </Chip>
+              {isWarlord ? (
+                <span className="font-display uppercase tracking-wide text-sm px-3 py-2"
+                  style={{ background: "var(--wh-accent-gold)", color: "var(--wh-bg)" }}>Warlord ✓</span>
+              ) : (
+                <button onClick={warlordEligible ? () => onSetWarlord(unit.instId) : undefined} disabled={!warlordEligible}
+                  className={`font-display uppercase tracking-wide text-sm px-3 py-2 active:opacity-70${warlordEligible ? "" : " opacity-45"}`}
+                  style={{ border: "1px solid var(--wh-accent-gold)", color: "var(--wh-accent-gold)" }}>
+                  Set as Warlord
+                </button>
+              )}
+              {isWarlord && (
+                <button onClick={() => onSetWarlord(null)} className="fs10 uppercase tracking-widest px-1 py-2 active:opacity-60" style={{ color: "var(--wh-muted)" }}>
+                  Clear warlord
+                </button>
+              )}
             </div>
-            {isWarlord && (
-              <button onClick={() => onSetWarlord(null)} className="fs10 uppercase tracking-widest mt-2 active:opacity-60" style={{ color: "var(--wh-muted)" }}>
-                Clear warlord
-              </button>
-            )}
             {!warlordEligible && !isWarlord && (
               <p className="fs10 mt-2" style={{ color: "var(--wh-dim)" }}>{warlordReason}</p>
             )}

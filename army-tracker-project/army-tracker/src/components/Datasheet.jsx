@@ -31,7 +31,7 @@ function SharedAbilityChips({ label, abilities }) {
 
 export default function Datasheet({
   unit, armyUnits, detachment, editing = true, army, onBack, onRemove, onComposition, onPhoto, onWounds,
-  onSetLeader, onSetEnhancement, onAddCustomEffect, onRemoveCustomEffect, onToggleWeapon,
+  onSetLeader, onSetEnhancement, onAddCustomEffect, onRemoveCustomEffect, onToggleWeapon, onSetWarlord,
 }) {
   const accent = factionAccent(unit.faction);
   // The "add/change photo" flow is the shared PhotoFlow component; mounting
@@ -112,7 +112,8 @@ export default function Datasheet({
 
       <EffectsPanel unit={unit} armyUnits={armyUnits} detachment={detachment} accent={accent} editing={editing} army={army}
         onSetLeader={onSetLeader} onSetEnhancement={onSetEnhancement}
-        onAddCustomEffect={onAddCustomEffect} onRemoveCustomEffect={onRemoveCustomEffect} />
+        onAddCustomEffect={onAddCustomEffect} onRemoveCustomEffect={onRemoveCustomEffect}
+        onSetWarlord={onSetWarlord} />
 
       {editing && composition}
 
