@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link2, Unlink, X, Plus, AlertTriangle, HelpCircle } from "lucide-react";
-import { unitMatchesAbility, isCharacterUnit, isEpicHero, isEnhancementEligible, enhancementIneligibleReason, enhancementCapStatus } from "../lib/detachments.js";
+import { unitMatchesAbility, isCharacterUnit, isEpicHero, isEnhancementEligible, enhancementIneligibleReason, enhancementCapStatus, isWarlordEligible, warlordIneligibleReason, WARLORD_RULE } from "../lib/detachments.js";
 import { attachmentRole } from "../lib/catalog.js";
 import { showRule } from "../lib/rules.js";
 import { SectionLabel, AbilityText } from "./shared.jsx";
@@ -21,7 +21,7 @@ function Chip({ active, accent, onClick, children }) {
 // be wrong or incomplete, so it must never be presented as certain).
 export default function EffectsPanel({
   unit, armyUnits, detachment, accent, editing = true, army,
-  onSetLeader, onSetEnhancement, onAddCustomEffect, onRemoveCustomEffect,
+  onSetLeader, onSetEnhancement, onAddCustomEffect, onRemoveCustomEffect, onSetWarlord,
 }) {
   const [note, setNote] = useState("");
 
@@ -73,6 +73,13 @@ export default function EffectsPanel({
       ? "Characters take any enhancement except Upgrade-tagged ones — one per character."
       : "Only Upgrade-tagged enhancements can be added to a non-Character unit — one per unit.";
   const customEffects = unit.customEffects || [];
+
+  // Warlord (11e §25): an optional pick — a Characters-role unit that isn't
+  // an Epic Hero. Shown on the character's own sheet; ineligible cases get a
+  // disabled button with the reason, matching the enhancement picker.
+  const isWarlord = !!army && army.warlordInstId === unit.instId;
+  const warlordEligible = isWarlordEligible(unit);
+  const warlordReason = warlordIneligibleReason(unit);
 
   const addNote = () => {
     if (!note.trim()) return;
@@ -233,6 +240,30 @@ export default function EffectsPanel({
                 )}
                 <AbilityText text={selectedEnhancement.text} accent={accent} />
               </div>
+            )}
+          </div>
+        )}
+
+        {editing && onSetWarlord && unit.role === "Characters" && (
+          <div className="px-3 py-2" style={{ background: "var(--wh-surface)" }}>
+            <div className="flex items-center justify-between gap-2">
+              <span className="fs11 uppercase tracking-widest" style={{ color: "var(--wh-muted)" }}>Warlord</span>
+              <button onClick={() => showRule(WARLORD_RULE)} className="p-0.5 active:opacity-60 shrink-0" style={{ color: "var(--wh-muted)" }} aria-label="What is the Warlord rule?">
+                <HelpCircle size={14} />
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-2 mt-2 items-center">
+              <Chip active={isWarlord} accent={accent} onClick={warlordEligible ? () => onSetWarlord(unit.instId) : undefined}>
+                <div className={`font-display text-sm${warlordEligible ? "" : " opacity-45"}`}>{isWarlord ? "WARLORD ✓" : "Set as Warlord"}</div>
+              </Chip>
+            </div>
+            {isWarlord && (
+              <button onClick={() => onSetWarlord(null)} className="fs10 uppercase tracking-widest mt-2 active:opacity-60" style={{ color: "var(--wh-muted)" }}>
+                Clear warlord
+              </button>
+            )}
+            {!warlordEligible && !isWarlord && (
+              <p className="fs10 mt-2" style={{ color: "var(--wh-dim)" }}>{warlordReason}</p>
             )}
           </div>
         )}

@@ -87,6 +87,47 @@ export function enhancementIneligibleReason(unit, enhancement) {
   return "Character-only";
 }
 
+// ---- Warlord (11e §25 Muster Armies) ---------------------------------------
+// An army may name one WARLORD: pick a CHARACTER unit with the army's faction
+// keyword and that model gains the WARLORD keyword for the battle. Epic Heroes
+// (~18 of them, e.g. the named characters flagged "Epic Hero") can't be the
+// Warlord. The app treats the choice as optional — it's stored as
+// army.warlordInstId and only ever suggested, never required.
+
+export const WARLORD_RULE = {
+  title: "Warlord",
+  text: "Before the battle, pick one CHARACTER unit with the same faction keyword as your army to be your WARLORD — that model gains the WARLORD keyword for the battle (11e edition §25 Muster Armies). Epic Heroes can't be your Warlord. The choice is optional: an army without a Warlord plays fine.",
+};
+
+// Same rule as enhancement eligibility, minus the Upgrade distinction: a
+// Characters-role unit that isn't an Epic Hero.
+export function isWarlordEligible(unit) {
+  return isCharacterUnit(unit);
+}
+
+// Why a unit can't be the Warlord — null when it can. Used to annotate the
+// datasheet button rather than hiding it.
+export function warlordIneligibleReason(unit) {
+  if (isEpicHero(unit)) return "Epic Heroes can't be your Warlord";
+  if (unit.role === "Characters") return null;
+  return "Characters only";
+}
+
+// The unit the army's stored warlordInstId points at, or null — including
+// when that unit has since been removed from the roster.
+export function warlordUnit(army) {
+  if (!army?.warlordInstId) return null;
+  return (army.units || []).find((u) => u.instId === army.warlordInstId) || null;
+}
+
+// When to show the "no Warlord yet?" hint: an army that has at least one
+// eligible character but no warlord set. Non-blocking — purely a suggestion.
+export function warlordHintNeeded(army) {
+  if (!army) return false;
+  if (warlordUnit(army)) return false;
+  return (army.units || []).some(isWarlordEligible);
+}
+
 // ---- Army-wide enhancement cap ---------------------------------------------
 // The army's configured points decide how many enhancements it may carry:
 // 2 at Incursion (1000 pts), 4 at Strike Force (2000 pts). Upgrade-tagged

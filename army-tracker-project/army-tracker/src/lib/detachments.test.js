@@ -16,6 +16,10 @@ import {
   enhancementIneligibleReason,
   enhancementCap,
   enhancementCapStatus,
+  isWarlordEligible,
+  warlordIneligibleReason,
+  warlordUnit,
+  warlordHintNeeded,
 } from "./detachments.js";
 
 // ---------------------------------------------------------------------------
@@ -490,5 +494,66 @@ describe("enhancementCapStatus", () => {
   it("is zero for an army with no enhancements", () => {
     expect(enhancementCapStatus({ units: [] }, ENHS)).toEqual({ cap: 4, used: 0, full: false });
     expect(enhancementCapStatus(undefined, ENHS)).toEqual({ cap: 4, used: 0, full: false });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Warlord (11e §25): an optional pick — a Characters-role unit that isn't an
+// Epic Hero. Stored as army.warlordInstId; the hint only fires when the army
+// has eligible characters but no warlord set.
+// ---------------------------------------------------------------------------
+
+describe("isWarlordEligible / warlordIneligibleReason", () => {
+  it("allows a non-Epic-Hero Characters unit", () => {
+    expect(isWarlordEligible(CAPTAIN)).toBe(true);
+    expect(warlordIneligibleReason(CAPTAIN)).toBeNull();
+  });
+
+  it("excludes Epic Heroes, whatever their role", () => {
+    expect(isWarlordEligible(EPIC_HERO)).toBe(false);
+    expect(isWarlordEligible(ELDRAD)).toBe(false);
+    expect(warlordIneligibleReason(EPIC_HERO)).toContain("Epic Hero");
+    expect(warlordIneligibleReason(ELDRAD)).toContain("Epic Hero");
+  });
+
+  it("excludes every other role", () => {
+    expect(isWarlordEligible(INTERCESSORS)).toBe(false);
+    expect(warlordIneligibleReason(INTERCESSORS)).toBe("Characters only");
+  });
+});
+
+describe("warlordUnit", () => {
+  const units = [{ instId: "a", ...CAPTAIN }, { instId: "b", ...INTERCESSORS }];
+
+  it("resolves the army's warlordInstId to a unit", () => {
+    expect(warlordUnit({ warlordInstId: "a", units }).name).toBe(CAPTAIN.name);
+  });
+
+  it("returns null when no warlord is set or the unit is gone", () => {
+    expect(warlordUnit({ units })).toBeNull();
+    expect(warlordUnit({ warlordInstId: "zzz", units })).toBeNull();
+    expect(warlordUnit(undefined)).toBeNull();
+  });
+});
+
+describe("warlordHintNeeded", () => {
+  it("is true when the army has an eligible character but no warlord", () => {
+    expect(warlordHintNeeded({ units: [{ ...CAPTAIN, instId: "a" }] })).toBe(true);
+  });
+
+  it("is false once a valid warlord is set", () => {
+    expect(warlordHintNeeded({ warlordInstId: "a", units: [{ ...CAPTAIN, instId: "a" }] })).toBe(false);
+  });
+
+  it("hints again when the stored warlord id no longer resolves to a unit", () => {
+    // Stale id (unit removed): the badge is gone, so the hint returns.
+    expect(warlordHintNeeded({ warlordInstId: "gone", units: [{ ...CAPTAIN, instId: "a" }] })).toBe(true);
+  });
+
+  it("is false with no characters, or only Epic Heroes", () => {
+    expect(warlordHintNeeded({ units: [{ ...INTERCESSORS, instId: "b" }] })).toBe(false);
+    expect(warlordHintNeeded({ units: [{ ...EPIC_HERO, instId: "c" }, { ...ELDRAD, instId: "d" }] })).toBe(false);
+    expect(warlordHintNeeded({ units: [] })).toBe(false);
+    expect(warlordHintNeeded(undefined)).toBe(false);
   });
 });

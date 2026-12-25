@@ -360,7 +360,11 @@ export default function App() {
     if (photo) setUnitPhoto(instId, photo);
   };
   const removeUnit = (instId) => {
-    setArmy((a) => ({ ...a, units: a.units.filter((u) => u.instId !== instId) }));
+    setArmy((a) => ({
+      ...a,
+      units: a.units.filter((u) => u.instId !== instId),
+      warlordInstId: a.warlordInstId === instId ? undefined : a.warlordInstId,
+    }));
     deleteUnitPhoto(instId);
     setSelectedUnitId((cur) => (cur === instId ? null : cur));
   };
@@ -404,6 +408,11 @@ export default function App() {
     });
   };
   const setBattleSize = (size) => setArmy((a) => ({ ...a, battleSize: size }));
+  // Warlord pick (11e §25, optional): stored on the army as warlordInstId.
+  // Passing null clears it.
+  const setWarlord = (instId) => {
+    setArmy((a) => ({ ...a, warlordInstId: instId || undefined }));
+  };
   const resetGame = () => {
     setConfirmDialog({
       message: "Reset wounds, effects and objective cards for this army?",
@@ -529,7 +538,8 @@ export default function App() {
           onSetEnhancement={setEnhancement}
           onAddCustomEffect={addCustomEffect}
           onRemoveCustomEffect={removeCustomEffect}
-          onToggleWeapon={toggleWeapon} />
+          onToggleWeapon={toggleWeapon}
+          onSetWarlord={setWarlord} />
       ) : (
         <>
           {tab === "my-units" && (
@@ -562,7 +572,8 @@ export default function App() {
                       fixedAddButton={false}
                       onUpdate={(patch) => setArmy((a) => ({ ...a, ...patch }))}
                       onDuplicateUnit={duplicateUnit}
-                      onDeleteUnit={removeUnit} />
+                      onDeleteUnit={removeUnit}
+                      onSetWarlord={setWarlord} />
                   </div>
                   <div className="flex-1 overflow-y-auto">
                     {selectedUnit ? (
@@ -577,7 +588,8 @@ export default function App() {
                         onSetEnhancement={setEnhancement}
                         onAddCustomEffect={addCustomEffect}
                         onRemoveCustomEffect={removeCustomEffect}
-                        onToggleWeapon={toggleWeapon} />
+                        onToggleWeapon={toggleWeapon}
+                        onSetWarlord={setWarlord} />
                     ) : (
                       <div className="h-full flex flex-col items-center justify-center text-center px-6" style={{ color: "var(--wh-dim)" }}>
                         <Shield size={28} className="mb-3" style={{ color: "var(--wh-border)" }} />
@@ -599,7 +611,8 @@ export default function App() {
                   onOpenIconPicker={() => setPickingIcon(true)}
                   onUpdate={(patch) => setArmy((a) => ({ ...a, ...patch }))}
                   onDuplicateUnit={duplicateUnit}
-                  onDeleteUnit={removeUnit} />
+                  onDeleteUnit={removeUnit}
+                  onSetWarlord={setWarlord} />
               )
             ) : (
               <div className="pb-24 px-6 pt-24 text-center max-w-xl mx-auto" style={{ color: "var(--wh-muted)" }}>

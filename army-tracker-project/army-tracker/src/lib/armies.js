@@ -83,7 +83,10 @@ export async function duplicateArmy(id) {
     if (orig.leaderInstId && idMap[orig.leaderInstId]) copy.leaderInstId = idMap[orig.leaderInstId];
     if (orig.supportInstId && idMap[orig.supportInstId]) copy.supportInstId = idMap[orig.supportInstId];
   });
+  // Remap the warlord pick onto the copy's new instId, same as attachments.
   const copy = { ...army, id: uid(), name: `${army.name} (Copy)`, units };
+  // Remap the warlord pick onto the copy's new instId, same as attachments.
+  if (army.warlordInstId && idMap[army.warlordInstId]) copy.warlordInstId = idMap[army.warlordInstId];
   await saveArmy(copy);
   return copy;
 }

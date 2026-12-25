@@ -43,6 +43,7 @@ export async function armyExportPayload(armyId) {
       detachmentIds: army.detachmentIds,
       detachmentId: army.detachmentId,
       battleSize: army.battleSize,
+      warlordInstId: army.warlordInstId,
       units: army.units.map(stripUnit),
     },
   };
@@ -62,6 +63,7 @@ export async function armiesExportPayload(armyIds) {
       detachmentIds: army.detachmentIds,
       detachmentId: army.detachmentId,
       battleSize: army.battleSize,
+      warlordInstId: army.warlordInstId,
       units: (army.units || []).map(stripUnit),
     });
   }
@@ -140,7 +142,11 @@ export async function importArmy(armyData) {
     // — so a freshly-generated instId needs its photo persisted separately,
     // same as setPhoto() does for a photo taken/picked normally.
     await Promise.all(units.filter((u) => u.photo).map((u) => setUnitPhoto(u.instId, u.photo)));
+    // A unit's instId changes on import, so remap the warlord pick to its new
+    // instance (the export carries the source army's instId).
+    const warlordIndex = (data.units || []).findIndex((u) => u.instId === data.warlordInstId);
     const army = { ...created, icon: data.icon, detachmentId: data.detachmentId, detachmentIds: data.detachmentIds, battleSize: data.battleSize, units };
+    if (warlordIndex >= 0) army.warlordInstId = units[warlordIndex].instId;
     await saveArmy(army);
     out.push(army);
   }

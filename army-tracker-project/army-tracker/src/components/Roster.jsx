@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Plus, RotateCcw, ChevronRight, ChevronDown, ImagePlus, X, HelpCircle } from "lucide-react";
-import { BATTLE_SIZES, battleSize, dpUsed } from "../lib/detachments.js";
+import { BATTLE_SIZES, battleSize, dpUsed, isWarlordEligible, warlordUnit, warlordHintNeeded, WARLORD_RULE } from "../lib/detachments.js";
 import { armyPoints, factionAccent, armyEnhancementPoints } from "../lib/catalog.js";
 import { showRule } from "../lib/rules.js";
 import { isLibraryIcon } from "../lib/icons.js";
@@ -169,13 +169,17 @@ function ModeToggle({ playing, onChange }) {
 export default function Roster({
   army, detachments, stratagems, onRename, onSelect, onAdd, onOpenDetachmentPicker, onRemoveDetachment, onSetBattleSize,
   onResetGame, onSetMode, onOpenIconPicker, onUpdate,
-  selectedUnitId, fixedAddButton = true, onDuplicateUnit, onDeleteUnit,
+  selectedUnitId, fixedAddButton = true, onDuplicateUnit, onDeleteUnit, onSetWarlord,
 }) {
   const total = armyPoints(army) + armyEnhancementPoints(army);
   const [renamingArmy, setRenamingArmy] = useState(false);
   const accent = factionAccent(army.faction);
   const groups = groupByRole(army.units);
   const playing = army.mode === "play";
+  // Optional per 11e §25: shown only while the army has an eligible
+  // character and no warlord set, and dismissible for the session.
+  const [hintDismissed, setHintDismissed] = useState(false);
+  const showWarlordHint = !hintDismissed && warlordHintNeeded(army);
 
   return (
     <div className={fixedAddButton ? "pb-44 max-w-xl mx-auto" : "pb-6"}>
@@ -225,6 +229,17 @@ export default function Roster({
       </div>
 
       <div className="px-4 pt-4">
+        {showWarlordHint && (
+          <div className="flex items-center gap-2 px-3 py-2" style={{ background: "var(--wh-surface)", borderLeft: "2px solid var(--wh-accent-gold)" }}>
+            <span className="fs10 uppercase tracking-widest shrink-0" style={{ color: "var(--wh-accent-gold)" }}>Warlord</span>
+            <button onClick={() => showRule(WARLORD_RULE)} className="flex-1 min-w-0 text-left fs11 active:opacity-70" style={{ color: "var(--wh-text-body)" }}>
+              No Warlord chosen — optional, but you can pick one of your characters as the Warlord.
+            </button>
+            <button onClick={() => setHintDismissed(true)} className="p-1 shrink-0 active:opacity-60" style={{ color: "var(--wh-muted)" }} aria-label="Dismiss warlord hint">
+              <X size={13} />
+            </button>
+          </div>
+        )}
         {army.units.length === 0 ? (
           <div className="text-center py-16 px-6" style={{ color: "var(--wh-muted)" }}>
             <p className="font-display uppercase tracking-wide text-lg" style={{ color: "var(--wh-text)" }}>No units yet</p>
@@ -238,6 +253,7 @@ export default function Roster({
                 <div className="space-y-2 mt-2">
                   {units.map((u) => (
                     <UnitTile key={u.instId} unit={u} armyUnits={army.units} selected={u.instId === selectedUnitId} editing={!playing}
+                      warlord={u.instId === army.warlordInstId}
                       onClick={() => onSelect(u.instId)}
                       onDuplicate={() => onDuplicateUnit(u.instId)}
                       onDelete={() => onDeleteUnit(u.instId)} />

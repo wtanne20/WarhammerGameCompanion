@@ -324,7 +324,7 @@ export function WeaponTable({ title, weapons, ranged, icon, accent, isCarried, o
   );
 }
 
-export function UnitTile({ unit, armyUnits = [], selected = false, editing = false, onClick, onDuplicate, onDelete }) {
+export function UnitTile({ unit, armyUnits = [], selected = false, editing = false, warlord = false, onClick, onDuplicate, onDelete }) {
   const accent = factionAccent(unit.faction);
   const opt = compositionOption(unit);
   const wounds = currentWounds(unit);
@@ -360,8 +360,13 @@ export function UnitTile({ unit, armyUnits = [], selected = false, editing = fal
             <div className="min-w-0">
               <div className="font-display uppercase tracking-wide text-sm leading-tight truncate"
                 style={destroyed ? { textDecoration: "line-through", textDecorationThickness: 2 } : undefined}>{unit.name}</div>
-              <div className="fs9 uppercase tracking-widest mt-0.5" style={{ color: "var(--wh-muted)" }}>
-                {unit.faction}{opt ? ` · ${opt.description}` : ""}
+              <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
+                {warlord && (
+                  <span className="fs9 uppercase tracking-widest px-1 py-px shrink-0" style={{ color: "var(--wh-accent-gold)", border: "1px solid var(--wh-accent-gold)" }}>Warlord</span>
+                )}
+                <div className="fs9 uppercase tracking-widest truncate" style={{ color: "var(--wh-muted)" }}>
+                  {unit.faction}{opt ? ` · ${opt.description}` : ""}
+                </div>
               </div>
               {attachments.length > 0 && (
                 <div className="flex items-center gap-1 fs9 uppercase tracking-widest mt-0.5 flex-wrap" style={{ color: "var(--wh-accent-gold)" }}>
