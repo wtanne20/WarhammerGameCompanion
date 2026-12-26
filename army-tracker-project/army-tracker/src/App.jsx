@@ -226,6 +226,13 @@ export default function App() {
     });
   };
 
+  // After a My Units import (see ImportCollectionSheet): storage is already
+  // written, so just pull the merged counts and new photos into state.
+  const handleCollectionImported = ({ owned: nextOwned, photos }) => {
+    setOwned(new Map(nextOwned));
+    setOwnedPhotos((prev) => new Map([...prev, ...photos]));
+  };
+
   useEffect(() => {
     if (!army) return;
     (async () => {
@@ -543,7 +550,7 @@ export default function App() {
       ) : (
         <>
           {tab === "my-units" && (
-            <MyUnits catalog={catalog} owned={owned} onSetQty={setOwnedQty} photos={ownedPhotos} onSetPhoto={setOwnedUnitPhoto} />
+            <MyUnits catalog={catalog} owned={owned} onSetQty={setOwnedQty} photos={ownedPhotos} onSetPhoto={setOwnedUnitPhoto} onImported={handleCollectionImported} />
           )}
 
           {tab === "armies" && (

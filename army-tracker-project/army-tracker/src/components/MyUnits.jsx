@@ -1,7 +1,9 @@
 import { useState, useMemo } from "react";
-import { Search, X, Minus, Plus, Camera, ImageOff } from "lucide-react";
+import { Search, X, Minus, Plus, Camera, ImageOff, Upload, Share2 } from "lucide-react";
 import { factionAccent } from "../lib/catalog.js";
 import PhotoFlow from "./PhotoFlow.jsx";
+import ImportCollectionSheet from "./ImportCollectionSheet.jsx";
+import { shareCollection } from "../lib/shareCollection.js";
 
 const RESULT_CAP = 100;
 
@@ -21,13 +23,6 @@ function PhotoThumb({ unit, photo, photoFailed, onPick, onRemove, onError }) {
             ? <ImageOff size={18} style={{ color: "rgba(232,226,212,0.75)" }} />
             : <Camera size={18} style={{ color: "rgba(232,226,212,0.75)" }} />}
       </button>
-      {hasPhoto && (
-        <button onClick={onRemove} title="Remove photo"
-          className="absolute -top-1 -right-1 flex items-center justify-center rounded-full active:opacity-60"
-          style={{ width: 16, height: 16, background: "#3A1414", color: "#E8B4B4", border: "1px solid var(--wh-bg)" }}>
-          <X size={10} />
-        </button>
-      )}
       {hasPhoto && (
         <button onClick={onRemove} title="Remove photo"
           className="absolute -top-1 -right-1 flex items-center justify-center rounded-full active:opacity-60"
@@ -57,7 +52,36 @@ function QtyStepper({ qty, accent, onChange }) {
   );
 }
 
-export default function MyUnits({ catalog, owned, onSetQty, photos = new Map(), onSetPhoto }) {
+export default function MyUnits({ catalog, owned, onSetQty, photos = new Map(), onSetPhoto, onImported }) {
+  const [importing, setImporting] = useState(false);
+  const [notice, setNotice] = useState(null); // { tone, text } after an export/import
+  const [exporting, setExporting] = useState(false);
+
+  const handleExport = async () => {
+    setExporting(true);
+    setNotice(null);
+    try {
+      await shareCollection(catalog);
+    } catch (err) {
+      // Closing the share sheet without picking a target isn't an error.
+      if (!/cancel|abort/i.test(err?.message || err?.name || "")) {
+        setNotice({ tone: "bad", text: err?.message || "Couldn't export. Try again." });
+      }
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const handleImported = (result) => {
+    setImporting(false);
+    onImported?.(result);
+    const n = result.photos.size;
+    setNotice({
+      tone: result.failedPhotos ? "bad" : "good",
+      text: `Imported. ${n} photo${n !== 1 ? "s" : ""} added.` + (result.failedPhotos ? ` ${result.failedPhotos} didn't fit in storage.` : ""),
+    });
+  };
+
   const [q, setQ] = useState("");
   const query = q.trim().toLowerCase();
   const [photoUnit, setPhotoUnit] = useState(null); // catalogId whose photo flow is open
@@ -86,7 +110,21 @@ export default function MyUnits({ catalog, owned, onSetQty, photos = new Map(), 
   return (
     <div className="pb-24 max-w-xl mx-auto">
       <header className="sticky top-0 z-10 px-5 pt-6 pb-4 border-b" style={{ background: "var(--wh-bg)", borderColor: "var(--wh-border)" }}>
-        <h1 className="font-display uppercase tracking-wide text-2xl leading-none">My Units</h1>
+        <div className="flex items-center justify-between gap-2">
+          <h1 className="font-display uppercase tracking-wide text-2xl leading-none">My Units</h1>
+          <div className="flex items-center gap-1.5">
+            <button onClick={() => { setNotice(null); setImporting(true); }} title="Import my units from another device"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 fs10 uppercase tracking-widest active:opacity-70"
+              style={{ background: "var(--wh-surface)", color: "var(--wh-text)" }}>
+              <Upload size={13} /> Import
+            </button>
+            <button onClick={handleExport} disabled={exporting || owned.size === 0} title="Export my units with photos"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 fs10 uppercase tracking-widest active:opacity-70 disabled:opacity-40"
+              style={{ background: "var(--wh-surface)", color: "var(--wh-text)" }}>
+              <Share2 size={13} /> {exporting ? "Exporting…" : "Export"}
+            </button>
+          </div>
+        </div>
         <p className="fs11 uppercase tracking-widest mt-2" style={{ color: "var(--wh-muted)" }}>
           {owned.size} unit type{owned.size !== 1 ? "s" : ""}{totalOwned !== owned.size ? ` · ${totalOwned} owned` : ""}
         </p>
@@ -99,10 +137,13 @@ export default function MyUnits({ catalog, owned, onSetQty, photos = new Map(), 
       </header>
 
       <div className="px-4 pt-4 space-y-2">
+        {notice && (
+          <p className="fs11" style={{ color: notice.tone === "good" ? "#8AD9A8" : "#C97B7B" }}>{notice.text}</p>
+        )}
         {!query && ownedUnits.length === 0 && (
           <div className="text-center py-16 px-6" style={{ color: "var(--wh-muted)" }}>
             <p className="font-display uppercase tracking-wide text-lg" style={{ color: "var(--wh-text)" }}>Nothing marked yet</p>
-            <p className="text-sm mt-1">Search above and tap + to add units to your collection.</p>
+            <p className="text-sm mt-1">Search above and tap + to add units to your collection, or import them from another device.</p>
           </div>
         )}
         {query && results.length === 0 && (
@@ -138,6 +179,10 @@ export default function MyUnits({ catalog, owned, onSetQty, photos = new Map(), 
           );
         })}
       </div>
+
+      {importing && (
+        <ImportCollectionSheet catalog={catalog} onClose={() => setImporting(false)} onImported={handleImported} />
+      )}
 
       {photoCatalog && (
         <PhotoFlow
