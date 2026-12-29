@@ -115,6 +115,15 @@ export default function App() {
     [army, detachments]
   );
   const detachment = useMemo(() => combineDetachments(selectedDetachments), [selectedDetachments]);
+  // What the roster and datasheets show: a unit with no photo of its own
+  // falls back to its My Units photo, so a photo set there shows on every
+  // list that has that unit (older lists, copies and imports included), not
+  // only on units added after it was set. Display only: `army` itself, and
+  // so what's saved, is unchanged.
+  const viewArmy = useMemo(() => {
+    if (!army || ownedPhotos.size === 0) return army;
+    return { ...army, units: army.units.map((u) => (u.photo || !ownedPhotos.has(u.id) ? u : { ...u, photo: ownedPhotos.get(u.id) })) };
+  }, [army, ownedPhotos]);
 
   // Swaps freshly-fetched catalog/detachment/stratagem data into state and
   // re-runs every stored army against it — shared by the native boot-time
@@ -213,17 +222,19 @@ export default function App() {
   };
 
   // Set (or clear, when dataUrl is null) the "library" photo for an owned
-  // unit. Existing list instances are left as-is — this only affects units
-  // added from now on and what clones carry forward.
+  // unit. Units already in a list show it too, unless they have a photo of
+  // their own (see viewArmy). Returns false if the photo couldn't be stored.
   const setOwnedUnitPhoto = async (catalogId, dataUrl) => {
-    if (dataUrl) await setOwnedPhoto(catalogId, dataUrl);
-    else await deleteOwnedPhoto(catalogId);
+    if (dataUrl) {
+      if (!(await setOwnedPhoto(catalogId, dataUrl))) return false;
+    } else await deleteOwnedPhoto(catalogId);
     setOwnedPhotos((prev) => {
       const next = new Map(prev);
       if (dataUrl) next.set(catalogId, dataUrl);
       else next.delete(catalogId);
       return next;
     });
+    return true;
   };
 
   // After a My Units import (see ImportCollectionSheet): storage is already
@@ -393,8 +404,12 @@ export default function App() {
     setArmy((a) => ({ ...a, units: a.units.map((u) => (u.instId === instId ? { ...u, compositionIndex: index } : u)) }));
   };
   const setPhoto = async (instId, dataUrl) => {
-    setArmy((a) => ({ ...a, units: a.units.map((u) => (u.instId === instId ? { ...u, photo: dataUrl } : u)) }));
-    await setUnitPhoto(instId, dataUrl);
+    // Save first and only show the photo once it's stored, so a failed save
+    // (localStorage full) is reported by PhotoFlow instead of the photo
+    // showing until the next restart and then vanishing.
+    const ok = await setUnitPhoto(instId, dataUrl);
+    if (ok) setArmy((a) => ({ ...a, units: a.units.map((u) => (u.instId === instId ? { ...u, photo: dataUrl } : u)) }));
+    return ok;
   };
 
   const setMode = (mode) => {
@@ -504,7 +519,7 @@ export default function App() {
     );
   }
 
-  const selectedUnit = army && army.units.find((u) => u.instId === selectedUnitId);
+  const selectedUnit = viewArmy && viewArmy.units.find((u) => u.instId === selectedUnitId);
 
   return (
     <div data-theme={theme} className="font-body min-h-screen" style={{ background: "var(--wh-bg)", color: "var(--wh-text)" }}>
@@ -534,8 +549,8 @@ export default function App() {
       )}
 
       {selectedUnit && !isWide ? (
-        <Datasheet unit={selectedUnit} armyUnits={army.units} detachment={detachment} editing={(army.mode || "edit") === "edit"}
-          army={army}
+        <Datasheet unit={selectedUnit} armyUnits={viewArmy.units} detachment={detachment} editing={(army.mode || "edit") === "edit"}
+          army={viewArmy}
           onBack={() => setSelectedUnitId(null)}
           onRemove={() => removeUnit(selectedUnit.instId)}
           onComposition={(index) => setComposition(selectedUnit.instId, index)}
@@ -566,7 +581,7 @@ export default function App() {
               isWide ? (
                 <div className="flex" style={{ height: "calc(100vh - 64px)" }}>
                   <div className="overflow-y-auto shrink-0" style={{ width: 400, borderRight: "1px solid var(--wh-border)" }}>
-                    <Roster army={army} detachments={selectedDetachments} stratagems={stratagems}
+                    <Roster army={viewArmy} detachments={selectedDetachments} stratagems={stratagems}
                       onRemoveDetachment={toggleDetachment} onSetBattleSize={setBattleSize}
                       onRename={(name) => setArmy((a) => ({ ...a, name }))}
                       onSelect={setSelectedUnitId}
@@ -584,8 +599,8 @@ export default function App() {
                   </div>
                   <div className="flex-1 overflow-y-auto">
                     {selectedUnit ? (
-                      <Datasheet unit={selectedUnit} armyUnits={army.units} detachment={detachment} editing={(army.mode || "edit") === "edit"}
-                        army={army}
+                      <Datasheet unit={selectedUnit} armyUnits={viewArmy.units} detachment={detachment} editing={(army.mode || "edit") === "edit"}
+                        army={viewArmy}
                         onBack={() => setSelectedUnitId(null)}
                         onRemove={() => removeUnit(selectedUnit.instId)}
                         onComposition={(index) => setComposition(selectedUnit.instId, index)}
@@ -607,7 +622,7 @@ export default function App() {
                   </div>
                 </div>
               ) : (
-                <Roster army={army} detachments={selectedDetachments} stratagems={stratagems}
+                <Roster army={viewArmy} detachments={selectedDetachments} stratagems={stratagems}
                       onRemoveDetachment={toggleDetachment} onSetBattleSize={setBattleSize}
                   onRename={(name) => setArmy((a) => ({ ...a, name }))}
                   onSelect={setSelectedUnitId}

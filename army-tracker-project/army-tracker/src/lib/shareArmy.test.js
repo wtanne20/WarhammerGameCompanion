@@ -18,7 +18,7 @@ beforeAll(() => {
   };
 });
 
-import { createArmy, saveArmy, loadArmy, duplicateArmy, setUnitPhoto } from "./armies.js";
+import { createArmy, saveArmy, loadArmy, duplicateArmy, setUnitPhoto, loadArmyIndex } from "./armies.js";
 import { parseArmyImport, importArmy, armiesExportPayload } from "./shareArmy.js";
 
 // A squad with a leader + support attachment and some session state, to prove
@@ -71,6 +71,15 @@ describe("duplicateArmy", () => {
     const marine = reloaded.units.find((u) => u.name === "Marine");
     expect(marine.leaderInstId).toBe("L1");
     expect(marine.supportInstId).toBe("S1");
+  });
+
+  it("lists the copy in the army index so it survives a restart", async () => {
+    const orig = await makeArmyWithAttachments();
+    const copy = await duplicateArmy(orig.id);
+    const entry = (await loadArmyIndex()).find((a) => a.id === copy.id);
+    expect(entry).toBeDefined();
+    expect(entry.name).toBe("Test Squad (Copy)");
+    expect(entry.unitCount).toBe(3);
   });
 
   it("keeps unit photos on both the copy and the original", async () => {
