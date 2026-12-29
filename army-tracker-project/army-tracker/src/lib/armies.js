@@ -83,11 +83,14 @@ export async function duplicateArmy(id) {
     if (orig.leaderInstId && idMap[orig.leaderInstId]) copy.leaderInstId = idMap[orig.leaderInstId];
     if (orig.supportInstId && idMap[orig.supportInstId]) copy.supportInstId = idMap[orig.supportInstId];
   });
-  // Remap the warlord pick onto the copy's new instId, same as attachments.
   const copy = { ...army, id: uid(), name: `${army.name} (Copy)`, units };
   // Remap the warlord pick onto the copy's new instId, same as attachments.
   if (army.warlordInstId && idMap[army.warlordInstId]) copy.warlordInstId = idMap[army.warlordInstId];
   await saveArmy(copy);
+  // Photos live under photo:<instId>, not in the army record (saveArmy strips
+  // them), so the copy's new instIds need their photos written separately or
+  // the duplicate shows placeholders. The original's photos are untouched.
+  await Promise.all(units.filter((u) => u.photo).map((u) => setUnitPhoto(u.instId, u.photo)));
   return copy;
 }
 
@@ -116,7 +119,11 @@ export async function loadArmy(id) {
     army.units.map(async (u) => {
       try {
         const p = await window.storage.get(photoKey(u.instId));
-        if (p && p.value) u.photo = p.value;
+        // Only real image data URLs count as photos. Builds before 0.9.4
+        // saved the unit's instId string here instead of the image (see
+        // Datasheet's onPhoto), so ignore anything else and fall back to
+        // the placeholder rather than a broken image.
+        if (p && typeof p.value === "string" && p.value.startsWith("data:")) u.photo = p.value;
       } catch { /* no photo yet */ }
     })
   );

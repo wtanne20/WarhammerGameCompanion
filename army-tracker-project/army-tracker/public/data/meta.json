@@ -1,10 +1,10 @@
 {
   "source": "40kdc-data (stats/points/weapons) + wahapedia.ru/wh40k11ed (rules text)",
-  "lastUpdate": "2026-12-19 23:15:11",
-  "syncedAt": "2026-12-24T17:01:21.152Z",
-  "unitCount": 1365,
-  "unitCount40kdc": 1015,
-  "unitCountWahapediaFallback": 350,
-  "statsSource": "wahapedia",
-  "unitsWithWahapediaNumbers": 1009
+  "lastUpdate": "2026-12-28 02:05:25",
+  "syncedAt": "2026-12-28T15:27:59.179Z",
+  "unitCount": 1368,
+  "unitCount40kdc": 1061,
+  "unitCountWahapediaFallback": 307,
+  "statsSource": "40kdc-data",
+  "unitsWithWahapediaNumbers": 0
 }
