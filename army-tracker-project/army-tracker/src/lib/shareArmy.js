@@ -71,10 +71,12 @@ export async function armiesExportPayload(armyIds) {
   return { kind: KIND, version: VERSION, armies };
 }
 
-async function shareArmiesFile(json, title, fileName) {
+// Hands a JSON file to the native Share sheet, the Web Share API, or a plain
+// download, whichever is available. Also used by shareCollection.js.
+export async function shareJsonFile(json, title, fileName, dialogTitle = "Share army list") {
   if (Capacitor.isNativePlatform()) {
     const written = await Filesystem.writeFile({ path: fileName, data: json, directory: Directory.Cache, encoding: "utf8" });
-    await Share.share({ title, dialogTitle: "Share army list", url: written.uri });
+    await Share.share({ title, dialogTitle, url: written.uri });
     return;
   }
 
@@ -99,14 +101,14 @@ async function shareArmiesFile(json, title, fileName) {
 
 export async function shareArmy(armyId) {
   const payload = await armyExportPayload(armyId);
-  await shareArmiesFile(JSON.stringify(payload, null, 2), payload.army.name, `${slugify(payload.army.name)}.armytracker.json`);
+  await shareJsonFile(JSON.stringify(payload, null, 2), payload.army.name, `${slugify(payload.army.name)}.armytracker.json`);
 }
 
 export async function shareArmies(armyIds) {
   const payload = await armiesExportPayload(armyIds);
   const n = payload.armies.length;
   const title = n === 1 ? payload.armies[0].name : `${n} army lists`;
-  await shareArmiesFile(JSON.stringify(payload, null, 2), title, `army-tracker-${n}-armies.armytracker.json`);
+  await shareJsonFile(JSON.stringify(payload, null, 2), title, `army-tracker-${n}-armies.armytracker.json`);
 }
 
 export function parseArmyImport(text) {
