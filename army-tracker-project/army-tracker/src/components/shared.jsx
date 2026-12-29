@@ -137,9 +137,12 @@ export function Placeholder({ unit, big }) {
 // broken-image glyph. Used wherever unit.photo renders (roster tiles and
 // datasheet banners) so both stay consistent.
 export function UnitPhoto({ unit, big = false }) {
-  const [failed, setFailed] = useState(false);
+  // Remember which photo failed, not just that one did, so picking a new
+  // photo after a broken one shows it instead of staying on the placeholder.
+  const [failedSrc, setFailedSrc] = useState(null);
+  const failed = failedSrc !== null && failedSrc === unit.photo;
   if (!unit.photo || failed) return <Placeholder unit={unit} big={big} />;
-  return <img src={unit.photo} alt={unit.name} className="absolute inset-0 w-full h-full object-cover" onError={() => setFailed(true)} />;
+  return <img src={unit.photo} alt={unit.name} className="absolute inset-0 w-full h-full object-cover" onError={() => setFailedSrc(unit.photo)} />;
 }
 
 export function SectionLabel({ children, icon, accent }) {
