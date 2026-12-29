@@ -15,6 +15,7 @@ import {
   assignEnhancement,
   isEnhancementSelected,
   armyEnhancementPoints,
+  defaultWeaponSelection,
 } from "./catalog.js";
 
 // ---------------------------------------------------------------------------
@@ -367,5 +368,34 @@ describe("army-level enhancement points (checkboxes in the detachment card)", ()
     expect(isEnhancementSelected(army, "u1")).toBe(true); // assigned to a unit
     expect(isEnhancementSelected(army, "a1")).toBe(true); // checked army-level
     expect(isEnhancementSelected(army, "none")).toBe(false);
+  });
+});
+
+describe("defaultWeaponSelection", () => {
+  const w = (name) => ({ name });
+  it("treats a weapon named only on a wargear-cost line as an option, not default kit", () => {
+    const atv = {
+      ranged: [w("Onslaught Gatling Cannon"), w("Multi-melta"), w("Bolt Pistol"), w("Twin Bolt Rifle")],
+      melee: [w("Armoured Impact")],
+      wargearOptions: [
+        "All models in this unit can each have their Onslaught Gatling Cannon replaced with 1 Multi-melta.",
+        "Wargear cost: +5 pts per Multi-melta",
+      ],
+    };
+    expect(defaultWeaponSelection(atv)).toEqual({
+      ranged: ["Onslaught Gatling Cannon", "Bolt Pistol", "Twin Bolt Rifle"],
+      melee: ["Armoured Impact"],
+    });
+  });
+  it("reads the active 'can replace X with Y' wording", () => {
+    const unit = {
+      ranged: [w("Lasgun"), w("Long-las"), w("Autostubber")],
+      melee: [],
+      wargearOptions: [
+        "One Recon Trooper can replace their lasgun with 1 autostubber.",
+        "Up to one Recon Trooper can replace their lasgun with 1 long-las.",
+      ],
+    };
+    expect(defaultWeaponSelection(unit).ranged).toEqual(["Lasgun"]);
   });
 });
