@@ -281,10 +281,20 @@ export function defaultWeaponSelection(unit) {
   const named = new Set();
   for (const option of unit.wargearOptions || []) {
     for (const line of option.split("\n")) {
+      // "Wargear cost: +5 pts per Multi-melta" only ever names a swap-in
+      // option, never default kit.
+      const costLine = /^\s*wargear cost\b/i.test(line);
       const bullet = /^\s*[•-]/.test(line);
-      const cut = line.search(/\b(replaced with|equipped with)\b/i);
-      const before = bullet ? "" : cut < 0 ? line : line.slice(0, cut);
-      const after = bullet ? line : cut < 0 ? "" : line.slice(cut);
+      // Split where the swap-in side starts: "... can be replaced with Y",
+      // "... can be equipped with Y", or the active "... can replace X with Y".
+      let cut = line.search(/\b(replaced with|equipped with)\b/i);
+      if (cut < 0) {
+        const m = /\breplace\b.*?\bwith\b/i.exec(line);
+        if (m) cut = m.index + m[0].length - "with".length;
+      }
+      const sideOnly = bullet || costLine;
+      const before = sideOnly ? "" : cut < 0 ? line : line.slice(0, cut);
+      const after = sideOnly ? line : cut < 0 ? "" : line.slice(cut);
       for (const w of all) {
         const key = weaponKey(w.name);
         if (!key) continue;
