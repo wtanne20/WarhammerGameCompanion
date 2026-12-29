@@ -86,6 +86,11 @@ export async function duplicateArmy(id) {
   const copy = { ...army, id: uid(), name: `${army.name} (Copy)`, units };
   // Remap the warlord pick onto the copy's new instId, same as attachments.
   if (army.warlordInstId && idMap[army.warlordInstId]) copy.warlordInstId = idMap[army.warlordInstId];
+  // saveArmy only updates an existing index entry, so add the copy's entry
+  // first (as createArmy does) or the copy vanishes after a restart.
+  const index = await loadArmyIndex();
+  index.push({ id: copy.id, name: copy.name, faction: copy.faction ?? null, icon: copy.icon, points: 0, unitCount: 0 });
+  await writeJson(INDEX_KEY, index);
   await saveArmy(copy);
   // Photos live under photo:<instId>, not in the army record (saveArmy strips
   // them), so the copy's new instIds need their photos written separately or
