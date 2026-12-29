@@ -18,7 +18,7 @@ beforeAll(() => {
   };
 });
 
-import { createArmy, saveArmy, loadArmy, duplicateArmy } from "./armies.js";
+import { createArmy, saveArmy, loadArmy, duplicateArmy, setUnitPhoto } from "./armies.js";
 import { parseArmyImport, importArmy, armiesExportPayload } from "./shareArmy.js";
 
 // A squad with a leader + support attachment and some session state, to prove
@@ -71,6 +71,19 @@ describe("duplicateArmy", () => {
     const marine = reloaded.units.find((u) => u.name === "Marine");
     expect(marine.leaderInstId).toBe("L1");
     expect(marine.supportInstId).toBe("S1");
+  });
+
+  it("keeps unit photos on both the copy and the original", async () => {
+    const army = await createArmy("Photo Squad", "Adeptus Astartes");
+    await saveArmy({ ...army, units: [{ instId: "P1", name: "Marine", points: 100 }, { instId: "P2", name: "Scout", points: 70 }] });
+    const photo = "data:image/jpeg;base64,AAAA";
+    await setUnitPhoto("P1", photo);
+    const copy = await duplicateArmy(army.id);
+    const reloadedCopy = await loadArmy(copy.id);
+    expect(reloadedCopy.units[0].photo).toBe(photo);
+    expect(reloadedCopy.units[1].photo).toBeUndefined();
+    const reloadedOrig = await loadArmy(army.id);
+    expect(reloadedOrig.units[0].photo).toBe(photo);
   });
 });
 

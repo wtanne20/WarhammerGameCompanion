@@ -83,11 +83,14 @@ export async function duplicateArmy(id) {
     if (orig.leaderInstId && idMap[orig.leaderInstId]) copy.leaderInstId = idMap[orig.leaderInstId];
     if (orig.supportInstId && idMap[orig.supportInstId]) copy.supportInstId = idMap[orig.supportInstId];
   });
-  // Remap the warlord pick onto the copy's new instId, same as attachments.
   const copy = { ...army, id: uid(), name: `${army.name} (Copy)`, units };
   // Remap the warlord pick onto the copy's new instId, same as attachments.
   if (army.warlordInstId && idMap[army.warlordInstId]) copy.warlordInstId = idMap[army.warlordInstId];
   await saveArmy(copy);
+  // Photos live under photo:<instId>, not in the army record (saveArmy strips
+  // them), so the copy's new instIds need their photos written separately or
+  // the duplicate shows placeholders. The original's photos are untouched.
+  await Promise.all(units.filter((u) => u.photo).map((u) => setUnitPhoto(u.instId, u.photo)));
   return copy;
 }
 
