@@ -195,7 +195,10 @@ export default function App() {
       // time). Check that live source and, if it's newer, swap it in for
       // this session too — not blocking startup on a network round trip.
       if (Capacitor.isNativePlatform()) {
-        const remoteMeta = await refreshDataFromRemote(metaData);
+        const remoteMeta = await refreshDataFromRemote(metaData).catch((err) => {
+          console.error("Rules data refresh failed", err);
+          return null;
+        });
         if (remoteMeta) {
           const [freshCatalog, freshDetachments, freshStratagems] = await Promise.all([
             fetchCatalog(),

@@ -94,8 +94,11 @@ export async function getCachedRemote(key) {
   return readCache(key);
 }
 
+// GitHub Pages serves these with a 10-minute max-age, so a plain fetch can
+// hand back the WebView's stale copy of meta.json for a while after a
+// deploy and miss the update. Always ask the server.
 async function fetchRemoteJson(fileName) {
-  const res = await fetch(`${REMOTE_BASE}/data/${fileName}`);
+  const res = await fetch(`${REMOTE_BASE}/data/${fileName}`, { cache: "no-store" });
   if (!res.ok) throw new Error(`Remote fetch failed for ${fileName}`);
   return res.json();
 }
@@ -161,29 +164,22 @@ function fileToBase64(blob) {
 // Returns null if unreachable (offline) or already up to date — safe to
 // call on every app open without its own "should I bother" check upstream.
 export async function refreshDataFromRemote(currentMeta) {
-  let remoteMeta;
-  try {
-    remoteMeta = await fetchRemoteJson("meta.json");
-  } catch {
-    return null;
-  }
+  // Failures throw (rather than reading as "already up to date") so the
+  // Settings "Check now" button can say the check didn't work.
+  const remoteMeta = await fetchRemoteJson("meta.json");
   if (!remoteMeta?.syncedAt || remoteMeta.syncedAt === currentMeta?.syncedAt) return null;
 
-  try {
-    const entries = await Promise.all(
-      Object.entries(FILES).map(async ([key, fileName]) => [key, await fetchRemoteJson(fileName)])
-    );
-    // Data files first, meta last: meta is what marks the cache as complete
-    // and current, so a failed or interrupted write never leaves a new meta
-    // pointing at old data.
-    for (const [key, value] of entries) await writeCache(key, value);
-    await writeCache("meta", remoteMeta);
-    cacheUsable = null;
-    // Layout PNGs for offline use — after the data files, and best-effort:
-    // a failed image download shouldn't discard the fresh data above.
-    try { await downloadLayoutImages(); } catch { /* best effort */ }
-    return remoteMeta;
-  } catch {
-    return null;
-  }
+  const entries = await Promise.all(
+    Object.entries(FILES).map(async ([key, fileName]) => [key, await fetchRemoteJson(fileName)])
+  );
+  // Data files first, meta last: meta is what marks the cache as complete
+  // and current, so a failed or interrupted write never leaves a new meta
+  // pointing at old data.
+  for (const [key, value] of entries) await writeCache(key, value);
+  await writeCache("meta", remoteMeta);
+  cacheUsable = null;
+  // Layout PNGs for offline use — after the data files, and best-effort:
+  // a failed image download shouldn't discard the fresh data above.
+  try { await downloadLayoutImages(); } catch { /* best effort */ }
+  return remoteMeta;
 }
