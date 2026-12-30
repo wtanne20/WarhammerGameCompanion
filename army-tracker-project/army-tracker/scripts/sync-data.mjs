@@ -25,6 +25,7 @@
 // footer credit in src/components/ArmyList.jsx.
 
 import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { pathToFileURL } from "node:url";
 import { Dataset } from "@alpaca-software/40kdc-data";
 
 const BASE = "https://wahapedia.ru/wh40k11ed";
@@ -370,21 +371,31 @@ function formatWeaponKeywordLabel(keywordView, parameters) {
 // two separate rows — so this walks profiles, not weapon records, splitting
 // each into our flat ranged/melee row shape by which stat (BS vs WS) the
 // profile carries.
-function weaponRowsFor(unitView) {
+export function weaponRowsFor(unitView) {
   const rows = [];
   for (const weapon of unitView.weapons) {
     weapon.raw.profiles.forEach((profile, i) => {
-      const isRanged = profile.stats.BS !== undefined;
-      const isMelee = profile.stats.WS !== undefined;
+      // Torrent weapons (flamers, flamestorm gauntlets...) auto-hit, so their
+      // profiles carry no BS at all: a profile with a range is still ranged.
+      const isMelee = profile.stats.WS !== undefined || profile.range === "Melee";
+      const isRanged = !isMelee && (profile.stats.BS !== undefined || profile.range != null);
       if (!isRanged && !isMelee) return;
       const genericProfileName = profile.name === "Ranged" || profile.name === "Melee";
+      // A multi-profile weapon's profiles are often named only for the mode
+      // ("Standard"/"Supercharge", "Frag"/"Krak"), so prefix the weapon's own
+      // name to keep it ("Plasma pistol - Standard"), matching Wahapedia's
+      // "<weapon> - <profile>" rows and the names saved loadouts use.
+      const startsWithWeapon = profile.name.toLowerCase().startsWith(weapon.name.toLowerCase());
+      const name = genericProfileName ? weapon.name
+        : weapon.raw.profiles.length > 1 && !startsWithWeapon ? `${weapon.name} - ${profile.name}`
+        : profile.name;
       const kw = weapon.keywordsAt(i)
         .map(({ keyword, parameters }) => formatWeaponKeywordLabel(keyword, parameters))
         .join(", ");
       rows.push({
-        name: genericProfileName ? weapon.name : profile.name,
+        name,
         range: profile.range === "Melee" ? "Melee" : `${profile.range}"`,
-        A: profile.stats.A, skill: profile.stats.BS ?? profile.stats.WS,
+        A: profile.stats.A, skill: profile.stats.BS ?? profile.stats.WS ?? "-",
         S: profile.stats.S, AP: profile.stats.AP, D: profile.stats.D,
         kw,
         ranged: isRanged,
@@ -1204,7 +1215,11 @@ async function main() {
   console.log(`Carried ${withImages} layout PNGs into public/images/layouts/ (${layoutsData.layouts.length - withImages} layouts keep their SVG fallback)`);
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+// Run only when invoked directly (`npm run sync-data`), so tests can import
+// helpers like weaponRowsFor without kicking off a full sync.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}
