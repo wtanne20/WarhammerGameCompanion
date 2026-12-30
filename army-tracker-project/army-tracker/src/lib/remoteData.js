@@ -94,8 +94,11 @@ export async function getCachedRemote(key) {
   return readCache(key);
 }
 
+// GitHub Pages serves these with a 10-minute max-age, so a plain fetch can
+// hand back the WebView's stale copy of meta.json for a while after a
+// deploy and miss the update. Always ask the server.
 async function fetchRemoteJson(fileName) {
-  const res = await fetch(`${REMOTE_BASE}/data/${fileName}`);
+  const res = await fetch(`${REMOTE_BASE}/data/${fileName}`, { cache: "no-store" });
   if (!res.ok) throw new Error(`Remote fetch failed for ${fileName}`);
   return res.json();
 }
