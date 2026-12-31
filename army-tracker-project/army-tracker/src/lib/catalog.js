@@ -347,8 +347,14 @@ const COST_LINE = /^\s*wargear cost:\s*\+\s*(\d+)\s*pts?\s+per\s+(.+?)\s*\.?\s*$
 export function wargearCostItems(unit) {
   const lines = (unit.wargearOptions || []).flatMap((o) => o.split("\n"));
   const optionLines = lines.filter((l) => !COST_LINE.test(l));
-  const models = Math.max(1, unitModels(unit).length);
+  // A "6-10 models" size is priced as one tier, so allow for its top end.
+  const range = /^\s*\d+\s*-\s*(\d+)/.exec(compositionOption(unit)?.description || "");
+  const models = Math.max(1, range ? Number(range[1]) : unitModels(unit).length);
   const weapons = [...(unit.ranged || []), ...(unit.melee || [])];
+  const allKeys = [...new Set([
+    ...weapons.map((w) => weaponKey(w.name)),
+    ...lines.map((l) => COST_LINE.exec(l)).filter(Boolean).map((m) => weaponKey(m[2])),
+  ])].filter(Boolean);
   const items = [];
   for (const line of lines) {
     const m = COST_LINE.exec(line);
@@ -357,43 +363,60 @@ export function wargearCostItems(unit) {
     const key = weaponKey(name);
     if (!key || items.some((i) => i.key === key)) continue;
     const weapon = weapons.some((w) => weaponKey(w.name) === key);
-    // How many one model can carry: "2 multi-meltas" in one line, or the
-    // same item offered in several separate options (a Defiler's two
-    // Hades lascannon swaps).
-    let perModel = 0;
+    // How many the unit can carry, and how many it has once taken, read
+    // off every option line that names the item. A bullet ("• 1 Cyclone
+    // Missile Launcher") belongs to the line above it, which says who can
+    // take it: one model ("The Sergeant…", "1 Paladin…"), each model ("Any
+    // number of models can each…", "All models…"), a share of the unit
+    // ("For every 5 models…, up to 2 Paladins…") or a fixed number ("Up to
+    // 3 Pathfinders…").
+    let total = 0;
+    let eachLines = 0;
     let bestInLine = 1;
-    let allModels = false;
-    let replaced = false;
-    let perModels = 0;
-    // A bullet ("• 1 Cyclone Missile Launcher") belongs to the line above
-    // it, which says who can take it and how many.
+    let eachDefault = 0;
+    let replaced = 0;
     let header = "";
+    let explicitMax = Infinity;
+    const longer = allKeys.filter((k) => k !== key && ` ${k} `.includes(` ${key} `));
     for (const l of optionLines) {
       if (!/^\s*[•-]/.test(l)) header = l;
       const ctx = l === header ? l : `${header} ${l}`;
-      const text = looseText(l);
-      if (!text.includes(` ${key} `)) continue;
+      const cap = new RegExp(` more than (\\d+) ${key} `).exec(looseText(l));
+      if (cap) explicitMax = Math.min(explicitMax, Number(cap[1]));
+      // "twin killsaws" and "executioner plasma cannon" aren't a killsaw or
+      // a plasma cannon: drop longer names that contain this one first.
+      let text = looseText(l);
+      for (const k of longer) text = text.split(` ${k} `).join("  ");
+      if (!text.includes(` ${key} `) || cap) continue;
       const n = new RegExp(` (\\d+) ${key} `).exec(text);
       const count = n ? Number(n[1]) : 1;
-      perModel += count;
       bestInLine = Math.max(bestInLine, count);
-      if (/\ball models\b/i.test(ctx)) allModels = true;
-      // "For every 5 models in this unit, 1 Terminator model can …"
-      const every = /\bfor every (\d+) models\b/i.exec(ctx);
-      if (every) perModels = Number(every[1]);
       const cut = l.search(/\b(replaced with|equipped with)\b/i);
-      if (cut > 0 && looseText(l.slice(0, cut)).includes(` ${key} `)) replaced = true;
+      const isReplaced = cut > 0 && looseText(l.slice(0, cut)).includes(` ${key} `);
+      if (isReplaced) replaced = Math.max(replaced, count);
+      if (models === 1) { total += count; continue; }
+      const every = /\bfor every (\d+) models\b/i.exec(ctx);
+      const upTo = /\bup to (\d+)\b(?! of)/i.exec(ctx);
+      const each = /\b(any number|all models|each)\b/i.test(ctx);
+      if (every) total += Math.max(1, Math.floor(models / Number(every[1]))) * (upTo ? Number(upTo[1]) : 1) * count;
+      else if (upTo) total += Math.min(models, Number(upTo[1])) * count;
+      else if (each || isReplaced) { total += models * count; eachLines++; if (/\ball models\b/i.test(ctx) || isReplaced) eachDefault = models * count; }
+      else total += count;
     }
-    const max = models === 1 ? Math.max(1, perModel)
-      : perModels ? Math.max(1, Math.floor(models / perModels)) * bestInLine
-      : models * bestInLine;
-    const defaultCount = models === 1 || allModels || replaced ? max : 1;
+    const perModelCap = models === 1 ? Infinity : models * Math.max(1, eachLines) * bestInLine;
+    const max = Math.max(1, Math.min(total || 1, perModelCap, explicitMax * models));
+    // Count when taken: default kit ("This model's 2 Hades autocannons
+    // can be replaced…", every ATV's gatling cannon) is the whole unit's
+    // worth; a swap-in is one option's worth (a Leman Russ's 2
+    // multi-meltas, a Defiler's 1 Hades lascannon), or every model's when
+    // the option is "All models…".
+    const defaultCount = Math.min(max, models === 1 ? (replaced || bestInLine) : (eachDefault || 1));
     items.push({
       key, name, points: Number(m[1]), weapon, max, defaultCount,
       // Non-weapon wargear is only there by default when an option line
       // names it as the thing being replaced (a Shield Captain's
       // Praesidium Shield); otherwise it's an add-on the player picks.
-      takenByDefault: weapon ? undefined : replaced,
+      takenByDefault: weapon ? undefined : replaced > 0,
     });
   }
   return items;

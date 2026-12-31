@@ -18,6 +18,7 @@ import {
   defaultWeaponSelection,
   wargearPoints,
   unitWargearCosts,
+  wargearCostItems,
 } from "./catalog.js";
 
 // ---------------------------------------------------------------------------
@@ -457,5 +458,22 @@ describe("wargear costs", () => {
     };
     const item = unitWargearCosts({ ...squad, weaponSelection: { ranged: ["Storm Bolter", "Cyclone Missile Launcher - Krak"], melee: ["Power Fist"] } })[0];
     expect(item).toMatchObject({ max: 2, count: 1, total: 10 });
+  });
+
+  it("reads 'up to N', 'cannot be equipped with more than N' and doesn't confuse longer names", () => {
+    const base = { composition: [{ description: "10 models", points: 100 }], compositionIndex: 0, models: [{ name: "Model", W: 1 }], melee: [] };
+    const pathfinders = { ...base, compositionText: "10 Pathfinder models", ranged: [w("Pulse carbine"), w("Ion rifle - Standard")],
+      wargearOptions: ["Up to 3 Pathfinders can each have their pulse carbine replaced with one of the following:\n• 1 ion rifle", "Wargear cost: +5 pts per Ion rifle"] };
+    expect(wargearCostItems(pathfinders)[0]).toMatchObject({ max: 3, defaultCount: 1 });
+    const tyrant = { ...base, composition: [{ description: "1 model", points: 200 }], compositionText: "1 model", ranged: [w("Heavy venom cannon")],
+      wargearOptions: [
+        "This model’s talons can be replaced with one of the following:\n• 1 heavy venom cannon",
+        "This model’s whip can be replaced with one of the following:\n• 1 heavy venom cannon*\n*This model cannot be equipped with more than 1 heavy venom cannon.",
+        "Wargear cost: +10 pts per Heavy venom cannon",
+      ] };
+    expect(wargearCostItems(tyrant)[0]).toMatchObject({ max: 1 });
+    const nobz = { ...base, compositionText: "10 Meganobz", ranged: [], melee: [w("Killsaw"), w("Twin Killsaws"), w("Power Klaw")],
+      wargearOptions: ["Any number of models can each have their Power Klaw replaced with 1 Killsaw.", "Any number of models can each have their Power Klaw replaced with 1 Twin Killsaws.", "Wargear cost: +5 pts per Killsaw"] };
+    expect(wargearCostItems(nobz)[0]).toMatchObject({ max: 10 });
   });
 });
