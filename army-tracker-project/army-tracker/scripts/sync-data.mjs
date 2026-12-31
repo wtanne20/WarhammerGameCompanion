@@ -375,6 +375,32 @@ function formatWeaponKeywordLabel(keywordView, parameters) {
 // two separate rows — so this walks profiles, not weapon records, splitting
 // each into our flat ranged/melee row shape by which stat (BS vs WS) the
 // profile carries.
+// 40kdc-data carries per-item wargear prices (`wargear_costs`, sourced from
+// the Munitorum Field Manual and charged for every copy in the unit's final
+// loadout, starting kit included). Wahapedia's cost rows sometimes miss one
+// (several Black Templars vehicles' multi-meltas, the Tidewall Shieldline),
+// so add a "Wargear cost: +N pts per X" line for any 40kdc price the
+// Wahapedia lines don't already name.
+export function withKdcWargearCosts(wargearOptions, unitView) {
+  const costs = unitView.raw?.wargear_costs || [];
+  if (costs.length === 0) return wargearOptions;
+  const named = new Set(wargearOptions
+    .map((l) => /^wargear cost:.*\bper\s+(.+)$/i.exec(l))
+    .filter(Boolean)
+    .map((m) => normalizeName(m[1]).replace(/s\b/g, "")));
+  const extra = [];
+  for (const { item_id: itemId, cost } of costs) {
+    const weapon = (unitView.weapons || []).find((w) => (w.id || w.raw?.id) === itemId);
+    const fromId = itemId.replace(new RegExp(`-${unitView.id}$`), "").replace(/-/g, " ");
+    const name = weapon ? weapon.name : fromId.charAt(0).toUpperCase() + fromId.slice(1);
+    const key = normalizeName(name).replace(/s\b/g, "");
+    if (named.has(key)) continue;
+    named.add(key);
+    extra.push(`Wargear cost: +${cost} pts per ${name}`);
+  }
+  return extra.length ? [...wargearOptions, ...extra] : wargearOptions;
+}
+
 export function weaponRowsFor(unitView) {
   const rows = [];
   for (const weapon of unitView.weapons) {
@@ -478,7 +504,7 @@ function build40kdcCatalog(ds, wahapediaCatalog, preferWahapediaNumbers) {
       melee: weapons.filter((w) => !w.ranged).map(({ ranged, ...w }) => w),
       abilities: enrichment.abilities || [],
       keywords: [...(u.raw.keywords || []), ...(u.raw.faction_keywords || [])],
-      wargearOptions: enrichment.wargearOptions || [],
+      wargearOptions: withKdcWargearCosts(enrichment.wargearOptions || [], u),
       loadout: enrichment.loadout || "",
       canLead: ds.bodyguardsAttachableFrom(u.id).map((x) => x.id),
       canBeLedBy: ds.leadersAttachableTo(u.id).map((x) => x.id),

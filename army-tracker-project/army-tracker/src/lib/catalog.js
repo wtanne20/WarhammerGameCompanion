@@ -303,6 +303,11 @@ export function defaultWeaponSelection(unit) {
       }
     }
   }
+  // Whatever the datasheet's starting loadout lists is default kit, even
+  // when the only option text naming it is a wargear-cost line (a Gladiator
+  // Valiant's 2 multi-meltas).
+  const kit = startingKit(unit, 1);
+  if (kit) for (const w of all) if (kit.has(weaponKey(w.name))) named.add(weaponKey(w.name));
   const keep = (w) => { const k = weaponKey(w.name); return !optional.has(k) || named.has(k); };
   if (!all.some(keep)) return { ranged: unit.ranged.map((w) => w.name), melee: unit.melee.map((w) => w.name) };
   return { ranged: unit.ranged.filter(keep).map((w) => w.name), melee: unit.melee.filter(keep).map((w) => w.name) };

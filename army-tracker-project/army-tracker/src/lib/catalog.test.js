@@ -493,4 +493,15 @@ describe("wargear costs", () => {
     };
     expect(unitPoints(victrix)).toBe(135);
   });
+
+  it("counts starting kit named only on a cost line as default kit", () => {
+    const valiant = {
+      composition: [{ description: "1 model", points: 165 }], compositionIndex: 0, compositionText: "1 model", models: [{ name: "Valiant", W: 12 }],
+      ranged: [w("Twin Las-talon"), w("Multi-melta")], melee: [w("Armoured Hull")],
+      wargearOptions: ["Wargear cost: +10 pts per Multi-melta"],
+      loadout: "This model is equipped with: 1 Armoured Hull; 2 Multi-melta; 1 Twin Las-talon.",
+    };
+    expect(defaultWeaponSelection(valiant).ranged).toContain("Multi-melta");
+    expect(unitPoints(valiant)).toBe(185);
+  });
 });
