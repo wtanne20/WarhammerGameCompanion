@@ -284,7 +284,7 @@ export function ProfileStats({ models, accent }) {
 }
 
 // Flags a weapon whose loadout costs extra points ("+5 pts").
-function WeaponCostChip({ cost }) {
+export function WeaponCostChip({ cost }) {
   if (!cost) return null;
   return (
     <span className="fs10 tnum uppercase tracking-widest px-1.5 py-px shrink-0 font-normal"
@@ -302,7 +302,7 @@ function WeaponCostChip({ cost }) {
 // (onToggle set) every profile shows with a checkbox, and unchecked ones
 // are dimmed.
 const WEAPON_COLS = "minmax(0,1.3fr) repeat(5, minmax(0,1fr))";
-export function WeaponTable({ title, weapons, ranged, icon, accent, isCarried, onToggle, weaponCost }) {
+export function WeaponTable({ title, weapons, ranged, icon, accent, isCarried, onToggle, weaponCost, costControl }) {
   if (!weapons || weapons.length === 0) return null;
   const headers = ["Range", "A", ranged ? "BS" : "WS", "S", "AP", "D"];
   return (
@@ -323,6 +323,7 @@ export function WeaponTable({ title, weapons, ranged, icon, accent, isCarried, o
                   <input type="checkbox" checked={carried} onChange={() => onToggle(w.name)} className="w-4 h-4 shrink-0" />
                   {w.name}
                   <WeaponCostChip cost={weaponCost?.(w.name)} />
+                  {carried && costControl?.(w.name)}
                 </label>
               ) : (
                 <div className="flex items-center gap-2 font-semibold fs15 leading-snug" style={{ color: "var(--wh-text)" }}>
