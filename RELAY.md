@@ -87,6 +87,7 @@ The UI is split across `src/App.jsx` and the components in `src/components/`. Th
 | `yellowscribe.js` | `armyToRos`: writes an army as a BattleScribe 11e roster (`.ros` XML) for Yellowscribe (yellowscribe.link → Tabletop Simulator). Only emits what Yellowscribe's `bin/roszParser.js` reads; checked against that parser for every catalog unit |
 | `remoteData.js` | On-open check for newer rules data (native app only) |
 | `appUpdate.js` | On-open check for a newer Android build via GitHub Releases API (native app only) |
+| `swUpdate.js` | Web version updates via the service worker: a new deploy takes over right away (`skipWaiting`/`clientsClaim` in `vite.config.js`, needed because `injectRegister: false` stops vite-plugin-pwa setting them), then the page reloads onto it just after load, when the tab is hidden, or from the "new version is ready" banner. Re-checks hourly and when the tab comes back into view |
 | `collection.js` | Collection tracking (owned units) |
 | `coreRules.js`, `rules.js`, `detachments.js`, `stratagems.js`, `dispositions.js`, `primary.js`, `secondaries.js`, `missionText.js` | Rules data accessors |
 | `keywordDictionary.js` | Keyword dictionary data + helpers |

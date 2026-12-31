@@ -10,6 +10,7 @@ import {
 import { checkForDataUpdate } from "./lib/updateNotice.js";
 import { refreshDataFromRemote } from "./lib/remoteData.js";
 import { checkForAppUpdate, downloadAndInstallUpdate } from "./lib/appUpdate.js";
+import { onUpdateReady, applyUpdateNow } from "./lib/swUpdate.js";
 import { THEME_CSS, loadTheme, saveTheme } from "./lib/theme.js";
 import { shareArmies, shareArmiesYellowscribe, importArmy } from "./lib/shareArmy.js";
 import { loadOwned, saveOwned, loadOwnedPhotos, setOwnedPhoto, deleteOwnedPhoto } from "./lib/collection.js";
@@ -77,6 +78,10 @@ export default function App() {
   const [updateNotice, setUpdateNotice] = useState(null);
   const [appUpdate, setAppUpdate] = useState(null);
   const [installingUpdate, setInstallingUpdate] = useState(false);
+  // A new web version is live and this page is waiting for a safe moment to
+  // reload onto it (see lib/swUpdate.js); the banner lets the user do it now.
+  const [webUpdateReady, setWebUpdateReady] = useState(false);
+  useEffect(() => onUpdateReady(() => setWebUpdateReady(true)), []);
   const [confirmDialog, setConfirmDialog] = useState(null);
   const [theme, setThemeState] = useState("codex");
   // Landscape tablets (and wide-enough rotated phones) get a two-pane
@@ -562,6 +567,16 @@ export default function App() {
         <div className="flex items-center justify-center gap-2 px-4 py-2 fs11 text-center" style={{ background: "#2A2413", color: "#D9C48A" }}>
           <span>{updateNotice}</span>
           <button onClick={() => setUpdateNotice(null)} className="shrink-0 active:opacity-70" style={{ color: "#D9C48A" }}><X size={14} /></button>
+        </div>
+      )}
+      {webUpdateReady && (
+        <div className="flex items-center justify-center gap-3 px-4 py-2 fs11 text-center" style={{ background: "#132A1F", color: "#8AD9A8" }}>
+          <span>A new version is ready. Your armies are saved.</span>
+          <button onClick={applyUpdateNow}
+            className="shrink-0 px-3 py-1 uppercase tracking-widest active:opacity-70"
+            style={{ background: "#1F5C3A", color: "#E8E2D4" }}>
+            Reload
+          </button>
         </div>
       )}
       {appUpdate && (
