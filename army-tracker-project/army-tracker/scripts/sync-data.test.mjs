@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { weaponRowsFor } from "./sync-data.mjs";
+import { weaponRowsFor, withKdcWargearCosts } from "./sync-data.mjs";
 
 const weapon = (name, profiles) => ({ name, raw: { profiles }, keywordsAt: () => [] });
 const unit = (...weapons) => ({ weapons });
@@ -33,5 +33,17 @@ describe("weaponRowsFor", () => {
       ["Guardian spear", true],
       ["Guardian spear", false],
     ]);
+  });
+});
+
+describe("withKdcWargearCosts", () => {
+  const view = { id: "gladiator-valiant", weapons: [{ id: "multi-melta-gladiator-valiant", name: "Multi-melta" }],
+    raw: { wargear_costs: [{ item_id: "multi-melta-gladiator-valiant", cost: 10 }, { item_id: "storm-shield-gladiator-valiant", cost: 5 }] } };
+  it("adds 40kdc prices the Wahapedia lines don't name, by weapon name or from the id", () => {
+    expect(withKdcWargearCosts([], view)).toEqual(["Wargear cost: +10 pts per Multi-melta", "Wargear cost: +5 pts per Storm shield"]);
+  });
+  it("keeps Wahapedia's own line when it already names the item", () => {
+    const own = ["Wargear cost: +10 pts per Multi-meltas", "Wargear cost: +5 pts per Storm Shield"];
+    expect(withKdcWargearCosts(own, view)).toBe(own);
   });
 });
