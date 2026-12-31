@@ -18,15 +18,16 @@ function slugify(name) {
 }
 
 // Per-unit fields that are this device's in-game/session state rather than
-// part of "the list" — same fields duplicateUnit() already resets for a
-// fresh copy within one army, for the same reason. Photos travel WITH the
+// part of "the list" (wounds and effects). Leader/support attachments ARE
+// part of the list, so they travel with the export and importArmy remaps
+// them onto the new instIds, the same way duplicateArmy does. Photos travel WITH the
 // export (unlike those) since they're part of what makes a list someone's
 // own — they're already downscaled/compressed client-side (compressImage,
 // max 500px/JPEG q0.75, ~50-120KB each) before ever reaching storage, so
 // embedding them inline as base64 keeps the export a single self-contained
 // file without needing a separate asset bundle.
 function stripUnit(u) {
-  const { woundsRemaining, customEffects, leaderInstId, supportInstId, ...rest } = u;
+  const { woundsRemaining, customEffects, ...rest } = u;
   return rest;
 }
 
@@ -138,17 +139,31 @@ export async function importArmy(armyData) {
   const out = [];
   for (const data of list) {
     const created = await createArmy(data.name, data.faction ?? null);
-    const units = (data.units || []).map((u) => ({ ...u, instId: uid() }));
+    // instIds are regenerated so they can't collide with this device's own
+    // data, so the attachment links (which point at the source army's
+    // instIds) are remapped onto the new ones. A link to a unit that isn't in
+    // the file is dropped rather than left dangling.
+    const idMap = {};
+    const units = (data.units || []).map((u) => {
+      const instId = uid();
+      if (u.instId) idMap[u.instId] = instId;
+      return { ...u, instId };
+    });
+    for (const u of units) {
+      for (const slot of ["leaderInstId", "supportInstId"]) {
+        if (u[slot] == null) continue;
+        if (idMap[u[slot]]) u[slot] = idMap[u[slot]];
+        else delete u[slot];
+      }
+    }
     // Photos live in their own per-instId storage key, not inline on the army
     // record (see armies.js's saveArmy, which strips `photo` before writing)
     // — so a freshly-generated instId needs its photo persisted separately,
     // same as setPhoto() does for a photo taken/picked normally.
     await Promise.all(units.filter((u) => u.photo).map((u) => setUnitPhoto(u.instId, u.photo)));
-    // A unit's instId changes on import, so remap the warlord pick to its new
-    // instance (the export carries the source army's instId).
-    const warlordIndex = (data.units || []).findIndex((u) => u.instId === data.warlordInstId);
+    // Remap the warlord pick to its new instance too.
     const army = { ...created, icon: data.icon, detachmentId: data.detachmentId, detachmentIds: data.detachmentIds, battleSize: data.battleSize, units };
-    if (warlordIndex >= 0) army.warlordInstId = units[warlordIndex].instId;
+    if (data.warlordInstId && idMap[data.warlordInstId]) army.warlordInstId = idMap[data.warlordInstId];
     await saveArmy(army);
     out.push(army);
   }
