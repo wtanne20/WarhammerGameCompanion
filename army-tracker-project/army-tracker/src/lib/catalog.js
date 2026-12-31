@@ -344,6 +344,40 @@ export function selectedWeapons(unit) {
 // keyed by item) that defaults sensibly and can be stepped up to `max`.
 const COST_LINE = /^\s*wargear cost:\s*\+\s*(\d+)\s*pts?\s+per\s+(.+?)\s*\.?\s*$/i;
 
+// The datasheet's starting kit, from its loadout text ("This model is
+// equipped with: 3 dark lances; bladevanes." / "Every model is equipped
+// with: …" / "The Chapter Ancient is equipped with: Banner of Macragge; …"):
+// how many of each item the unit starts with. "This model"/"The X" lines
+// are one model; "Every"/"Each" lines are the rest of the unit.
+function startingKit(unit, models) {
+  const parts = (unit.loadout || "").split(/\s*\b(?:is|are) equipped with:\s*/i);
+  if (parts.length < 2) return null;
+  const segments = [];
+  let who = parts[0];
+  for (let i = 1; i < parts.length; i++) {
+    let items = parts[i];
+    let next = "";
+    if (i < parts.length - 1) {
+      const cut = items.lastIndexOf(".");
+      if (cut >= 0) { next = items.slice(cut + 1); items = items.slice(0, cut); }
+    }
+    segments.push({ who: who.trim(), items: items.replace(/\.\s*$/, "").split(";").map((x) => x.trim()).filter(Boolean) });
+    who = next;
+  }
+  const single = (w) => /^(this model|the\b)/i.test(w);
+  const singles = segments.filter((g) => single(g.who)).length;
+  const counts = new Map();
+  for (const g of segments) {
+    const mult = single(g.who) ? 1 : Math.max(1, models - singles);
+    for (const item of g.items) {
+      const m = /^(\d+)\s+(.+)$/.exec(item);
+      const key = weaponKey(m ? m[2] : item);
+      counts.set(key, (counts.get(key) || 0) + (m ? Number(m[1]) : 1) * mult);
+    }
+  }
+  return counts;
+}
+
 export function wargearCostItems(unit) {
   const lines = (unit.wargearOptions || []).flatMap((o) => o.split("\n"));
   const optionLines = lines.filter((l) => !COST_LINE.test(l));
@@ -355,6 +389,7 @@ export function wargearCostItems(unit) {
     ...weapons.map((w) => weaponKey(w.name)),
     ...lines.map((l) => COST_LINE.exec(l)).filter(Boolean).map((m) => weaponKey(m[2])),
   ])].filter(Boolean);
+  const kit = startingKit(unit, models);
   const items = [];
   for (const line of lines) {
     const m = COST_LINE.exec(line);
@@ -410,13 +445,18 @@ export function wargearCostItems(unit) {
     // worth; a swap-in is one option's worth (a Leman Russ's 2
     // multi-meltas, a Defiler's 1 Hades lascannon), or every model's when
     // the option is "All models…".
-    const defaultCount = Math.min(max, models === 1 ? (replaced || bestInLine) : (eachDefault || 1));
+    let defaultCount = Math.min(max, models === 1 ? (replaced || bestInLine) : (eachDefault || 1));
+    // The starting kit, when the data has it, is the exact count a unit
+    // starts with (a Ravager's 3 dark lances) and whether non-weapon gear
+    // is there from the start (a Chapter Ancient's Banner of Macragge).
+    const starting = kit?.get(key) || 0;
+    if (starting > 0) defaultCount = starting;
     items.push({
-      key, name, points: Number(m[1]), weapon, max, defaultCount,
+      key, name, points: Number(m[1]), weapon, max: Math.max(max, starting), defaultCount,
       // Non-weapon wargear is only there by default when an option line
       // names it as the thing being replaced (a Shield Captain's
       // Praesidium Shield); otherwise it's an add-on the player picks.
-      takenByDefault: weapon ? undefined : replaced > 0,
+      takenByDefault: weapon ? undefined : kit ? starting > 0 : replaced > 0,
     });
   }
   return items;

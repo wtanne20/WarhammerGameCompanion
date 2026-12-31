@@ -476,4 +476,21 @@ describe("wargear costs", () => {
       wargearOptions: ["Any number of models can each have their Power Klaw replaced with 1 Killsaw.", "Any number of models can each have their Power Klaw replaced with 1 Twin Killsaws.", "Wargear cost: +5 pts per Killsaw"] };
     expect(wargearCostItems(nobz)[0]).toMatchObject({ max: 10 });
   });
+
+  it("takes starting counts from the loadout text", () => {
+    const ravager = {
+      composition: [{ description: "1 model", points: 110 }], compositionIndex: 0, compositionText: "1 model", models: [{ name: "Ravager", W: 11 }],
+      ranged: [w("Dark lance"), w("Disintegrator cannon")], melee: [w("Bladevanes")],
+      wargearOptions: ["Any number of this model’s dark lances can each be replaced with 1 disintegrator cannon.", "Wargear cost: +5 pts per Dark lance"],
+      loadout: "This model is equipped with: 3 dark lances; bladevanes.",
+    };
+    expect(unitPoints(ravager)).toBe(125);
+    const victrix = {
+      composition: [{ description: "3 models", points: 120 }], compositionIndex: 0, compositionText: "3 models", models: [{ name: "Guard", W: 3 }],
+      ranged: [], melee: [w("Master-crafted Power Weapon")],
+      wargearOptions: ["Wargear cost: +15 pts per Banner of Macragge"],
+      loadout: "The Chapter Ancient is equipped with: Banner of Macragge; 1 Master-crafted Power Weapon. Every Victrix Honour Guard is equipped with: 1 Master-crafted Power Weapon.",
+    };
+    expect(unitPoints(victrix)).toBe(135);
+  });
 });
