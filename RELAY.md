@@ -83,7 +83,8 @@ The UI is split across `src/App.jsx` and the components in `src/components/`. Th
 |---|---|
 | `armies.js` | Multi-army persistence on top of `window.storage`. Includes `duplicateArmy`/`duplicateArmies` (remaps leader/support attachments onto new instIds), `refreshAllArmies` (re-syncs stored armies against the current catalog on boot) |
 | `catalog.js` | Points math, composition options, unit model counts, leader/support helpers (`isSupportUnit`, `attachmentRole`), enhancement selection helpers |
-| `shareArmy.js` | Export/import armies as standalone JSON files. Supports single and multi-army exports. `parseArmyImport` normalizes both formats to an array. `importArmy` accepts one or many and returns the created armies |
+| `shareArmy.js` | Export/import armies as standalone JSON files. Supports single and multi-army exports. `parseArmyImport` normalizes both formats to an array. `importArmy` accepts one or many and returns the created armies. Also `shareArmiesYellowscribe` (one `.ros` per army) |
+| `yellowscribe.js` | `armyToRos`: writes an army as a BattleScribe 11e roster (`.ros` XML) for Yellowscribe (yellowscribe.link → Tabletop Simulator). Only emits what Yellowscribe's `bin/roszParser.js` reads; checked against that parser for every catalog unit |
 | `remoteData.js` | On-open check for newer rules data (native app only) |
 | `appUpdate.js` | On-open check for a newer Android build via GitHub Releases API (native app only) |
 | `collection.js` | Collection tracking (owned units) |

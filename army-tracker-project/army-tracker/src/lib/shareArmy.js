@@ -9,6 +9,8 @@ import { Share } from "@capacitor/share";
 import { Filesystem, Directory } from "@capacitor/filesystem";
 import { uid } from "./id.js";
 import { loadArmy, createArmy, saveArmy, setUnitPhoto } from "./armies.js";
+import { refreshUnits } from "./catalog.js";
+import { armyToRos, rosFileName } from "./yellowscribe.js";
 
 const KIND = "army-tracker-army";
 const VERSION = 1;
@@ -98,6 +100,66 @@ export async function shareJsonFile(json, title, fileName, dialogTitle = "Share 
   a.click();
   a.remove();
   URL.revokeObjectURL(url);
+}
+
+// Several text files at once (one Share sheet), falling back to one
+// download each in a browser that can't share files.
+async function shareTextFiles(files, title, dialogTitle, mime) {
+  if (Capacitor.isNativePlatform()) {
+    const uris = [];
+    for (const f of files) {
+      const written = await Filesystem.writeFile({ path: f.name, data: f.text, directory: Directory.Cache, encoding: "utf8" });
+      uris.push(written.uri);
+    }
+    await Share.share({ title, dialogTitle, files: uris });
+    return;
+  }
+
+  if (navigator.share) {
+    const list = files.map((f) => new File([f.text], f.name, { type: mime }));
+    if (navigator.canShare && navigator.canShare({ files: list })) {
+      await navigator.share({ files: list, title });
+      return;
+    }
+  }
+
+  for (const f of files) {
+    const url = URL.createObjectURL(new Blob([f.text], { type: mime }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = f.name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+}
+
+// One BattleScribe roster (.ros) per army, for uploading to Yellowscribe
+// (yellowscribe.link) to play the list in Tabletop Simulator. Yellowscribe
+// takes one roster at a time, so a multi-army share is several files.
+export async function yellowscribeFiles(armyIds, { catalog = [], detachments = [] } = {}) {
+  const files = [];
+  const used = new Set();
+  for (const id of armyIds) {
+    const army = await loadArmy(id);
+    if (!army) continue;
+    // Stored units are snapshots; bring them up to the current datasheets
+    // first, as opening the army in the app would.
+    const units = catalog.length ? refreshUnits(army.units || [], catalog) : army.units || [];
+    let name = rosFileName(army);
+    for (let n = 2; used.has(name); n++) name = rosFileName(army).replace(/\.ros$/, `-${n}.ros`);
+    used.add(name);
+    files.push({ name, text: armyToRos({ ...army, units }, { detachments }), army });
+  }
+  if (files.length === 0) throw new Error("No armies to export.");
+  return files;
+}
+
+export async function shareArmiesYellowscribe(armyIds, opts) {
+  const files = await yellowscribeFiles(armyIds, opts);
+  const title = files.length === 1 ? `${files[0].army.name} (Yellowscribe)` : `${files.length} Yellowscribe rosters`;
+  await shareTextFiles(files, title, "Export for Yellowscribe", "application/xml");
 }
 
 export async function shareArmy(armyId) {
