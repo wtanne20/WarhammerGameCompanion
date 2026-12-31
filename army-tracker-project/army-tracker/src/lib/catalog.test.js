@@ -16,6 +16,8 @@ import {
   isEnhancementSelected,
   armyEnhancementPoints,
   defaultWeaponSelection,
+  wargearPoints,
+  unitWargearCosts,
 } from "./catalog.js";
 
 // ---------------------------------------------------------------------------
@@ -397,5 +399,63 @@ describe("defaultWeaponSelection", () => {
       ],
     };
     expect(defaultWeaponSelection(unit).ranged).toEqual(["Lasgun"]);
+  });
+});
+
+describe("wargear costs", () => {
+  const w = (name) => ({ name, range: "18\"", A: 1, skill: 3, S: 5, AP: 0, D: 1, kw: "" });
+  const atv = {
+    id: "atv", name: "ATVs", composition: [{ description: "1 model", points: 65 }, { description: "2 models", points: 130 }],
+    compositionIndex: 1, compositionText: "1 model, 2 models", models: [{ name: "ATV", W: 8 }],
+    ranged: [w("Onslaught Gatling Cannon"), w("Multi-melta")], melee: [w("Armoured Impact")],
+    wargearOptions: [
+      "All models in this unit can each have their Onslaught Gatling Cannon replaced with 1 Multi-melta.",
+      "Wargear cost: +5 pts per Multi-melta",
+    ],
+  };
+  const meltas = { ranged: ["Multi-melta"], melee: ["Armoured Impact"] };
+
+  it("adds nothing for the default loadout", () => {
+    expect(wargearPoints(atv)).toBe(0);
+    expect(unitPoints(atv)).toBe(130);
+  });
+
+  it("charges per weapon once the costed weapon is in the loadout", () => {
+    const u = { ...atv, weaponSelection: meltas };
+    expect(unitWargearCosts(u)[0]).toMatchObject({ name: "Multi-melta", taken: true, count: 2, max: 2, total: 10 });
+    expect(unitPoints(u)).toBe(140);
+    expect(armyPoints({ units: [u, atv] })).toBe(270);
+  });
+
+  it("uses the chosen count, kept within what the unit can carry", () => {
+    expect(unitPoints({ ...atv, weaponSelection: meltas, wargearCounts: { "multi melta": 1 } })).toBe(135);
+    expect(unitPoints({ ...atv, weaponSelection: meltas, compositionIndex: 0, wargearCounts: { "multi melta": 2 } })).toBe(70);
+  });
+
+  it("switches non-weapon wargear on and off, defaulting to on when it's replaceable kit", () => {
+    const captain = {
+      id: "sc", name: "Shield Captain", composition: [{ description: "1 model", points: 180 }], compositionIndex: 0,
+      compositionText: "1 model", models: [{ name: "Shield Captain", W: 6 }], ranged: [], melee: [w("Pyrithite Spear"), w("Castellan Axe")],
+      wargearOptions: [
+        "This model’s Pyrithite Spear and Praesidium Shield can be replaced with one of the following:\n• Castellan Axe",
+        "Wargear cost: +35 pts per Praesidium Shield",
+      ],
+    };
+    expect(unitPoints(captain)).toBe(215);
+    expect(unitPoints({ ...captain, wargearCounts: { "praesidium shield": 0 } })).toBe(180);
+  });
+
+  it("limits 'for every 5 models' options by unit size", () => {
+    const squad = {
+      id: "t", name: "Terminators", composition: [{ description: "10 models", points: 340 }], compositionIndex: 0,
+      compositionText: "10 Terminator models", models: [{ name: "Terminator", W: 3 }],
+      ranged: [w("Storm Bolter"), w("Cyclone Missile Launcher - Krak")], melee: [w("Power Fist")],
+      wargearOptions: [
+        "For every 5 models in this unit, 1 Terminator model can have their Storm Bolter replaced with one of the following:\n• 1 Cyclone Missile Launcher and 1 Storm Bolter",
+        "Wargear cost: +10 pts per Cyclone Missile Launcher",
+      ],
+    };
+    const item = unitWargearCosts({ ...squad, weaponSelection: { ranged: ["Storm Bolter", "Cyclone Missile Launcher - Krak"], melee: ["Power Fist"] } })[0];
+    expect(item).toMatchObject({ max: 2, count: 1, total: 10 });
   });
 });

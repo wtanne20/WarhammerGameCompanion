@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState } from "react";
 import { Link2, Copy, Trash2, X } from "lucide-react";
-import { factionAccent, unitPoints, compositionOption, currentWounds, maxWounds, modelWounds } from "../lib/catalog.js";
+import { factionAccent, unitPoints, wargearPoints, compositionOption, currentWounds, maxWounds, modelWounds } from "../lib/catalog.js";
 import { parseWeaponAbilities } from "../lib/weaponAbilities.js";
 import { showRule, onShowRule, lookupRule, tokenizeRulesText, STAT_RULES } from "../lib/rules.js";
 import { useCloseOnBack } from "../lib/useCloseOnBack.js";
@@ -283,6 +283,18 @@ export function ProfileStats({ models, accent }) {
   );
 }
 
+// Flags a weapon whose loadout costs extra points ("+5 pts").
+function WeaponCostChip({ cost }) {
+  if (!cost) return null;
+  return (
+    <span className="fs10 tnum uppercase tracking-widest px-1.5 py-px shrink-0 font-normal"
+      title={`Wargear cost: +${cost.points} pts per ${cost.name}`}
+      style={{ color: "var(--wh-accent-gold)", border: "1px solid var(--wh-accent-gold)" }}>
+      +{cost.points} pts
+    </span>
+  );
+}
+
 // Weapons as a compact datasheet table: column headers once (tap one to
 // see what it means), then each weapon as its name over one row of
 // numbers, with ability chips under that. Rows alternate shades so a
@@ -290,7 +302,7 @@ export function ProfileStats({ models, accent }) {
 // (onToggle set) every profile shows with a checkbox, and unchecked ones
 // are dimmed.
 const WEAPON_COLS = "minmax(0,1.3fr) repeat(5, minmax(0,1fr))";
-export function WeaponTable({ title, weapons, ranged, icon, accent, isCarried, onToggle }) {
+export function WeaponTable({ title, weapons, ranged, icon, accent, isCarried, onToggle, weaponCost }) {
   if (!weapons || weapons.length === 0) return null;
   const headers = ["Range", "A", ranged ? "BS" : "WS", "S", "AP", "D"];
   return (
@@ -310,9 +322,13 @@ export function WeaponTable({ title, weapons, ranged, icon, accent, isCarried, o
                 <label className="flex items-center gap-2 font-semibold fs15 leading-snug">
                   <input type="checkbox" checked={carried} onChange={() => onToggle(w.name)} className="w-4 h-4 shrink-0" />
                   {w.name}
+                  <WeaponCostChip cost={weaponCost?.(w.name)} />
                 </label>
               ) : (
-                <div className="font-semibold fs15 leading-snug" style={{ color: "var(--wh-text)" }}>{w.name}</div>
+                <div className="flex items-center gap-2 font-semibold fs15 leading-snug" style={{ color: "var(--wh-text)" }}>
+                  {w.name}
+                  <WeaponCostChip cost={weaponCost?.(w.name)} />
+                </div>
               )}
               <div className="grid mt-1.5 text-center font-display text-xl tnum leading-none"
                 style={{ gridTemplateColumns: WEAPON_COLS, color: "var(--wh-text)" }}>
@@ -382,6 +398,9 @@ export function UnitTile({ unit, armyUnits = [], selected = false, editing = fal
             </div>
             <div className="text-right shrink-0">
               <div className="font-display text-sm tnum" style={{ color: "var(--wh-accent-gold)" }}>{unitPoints(unit)}</div>
+              {wargearPoints(unit) > 0 && (
+                <div className="fs9 tnum uppercase tracking-widest" style={{ color: "var(--wh-muted)" }}>+{wargearPoints(unit)} gear</div>
+              )}
             </div>
           </div>
           {primaryModel && (

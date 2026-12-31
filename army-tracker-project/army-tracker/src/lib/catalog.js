@@ -49,7 +49,7 @@ export function compositionOption(unit) {
 }
 
 export function unitPoints(unit) {
-  return (compositionOption(unit)?.points ?? 0) + (unit.enhancementPoints ?? 0);
+  return (compositionOption(unit)?.points ?? 0) + wargearPoints(unit) + (unit.enhancementPoints ?? 0);
 }
 
 export function cheapestPoints(catalogEntry) {
@@ -214,7 +214,7 @@ export function currentWounds(unit) {
 // actually about *this instance*, not the datasheet.
 const INSTANCE_FIELDS = [
   "instId", "compositionIndex", "photo", "leaderInstId", "supportInstId", "enhancementId", "enhancementPoints",
-  "woundsRemaining", "customEffects", "weaponSelection",
+  "woundsRemaining", "customEffects", "weaponSelection", "wargearCounts",
 ];
 
 // Catalog ids aren't forever stable — switching data sources (or a source
@@ -329,4 +329,105 @@ export function selectedWeapons(unit) {
     if (chosen.ranged.length + chosen.melee.length > 0) return chosen;
   }
   return pick(defaultWeaponSelection(unit));
+}
+
+// Wargear that costs extra points. 11th edition datasheets price some
+// loadouts on top of the unit's size cost, and the data carries those as
+// lines in wargearOptions: "Wargear cost: +5 pts per Multi-melta". Read at
+// render time (not baked into catalog.json) so it survives data syncs.
+//
+// Each costed item is either one of the unit's weapon profiles (carried or
+// not is decided by the weapon loadout) or a piece of non-weapon wargear
+// such as a Storm Shield or an Orbital Comms Array, which is switched on
+// and off on its own. The loadout is chosen per unit, not per model, so
+// how many of an item the unit has is a separate count (unit.wargearCounts,
+// keyed by item) that defaults sensibly and can be stepped up to `max`.
+const COST_LINE = /^\s*wargear cost:\s*\+\s*(\d+)\s*pts?\s+per\s+(.+?)\s*\.?\s*$/i;
+
+export function wargearCostItems(unit) {
+  const lines = (unit.wargearOptions || []).flatMap((o) => o.split("\n"));
+  const optionLines = lines.filter((l) => !COST_LINE.test(l));
+  const models = Math.max(1, unitModels(unit).length);
+  const weapons = [...(unit.ranged || []), ...(unit.melee || [])];
+  const items = [];
+  for (const line of lines) {
+    const m = COST_LINE.exec(line);
+    if (!m) continue;
+    const name = m[2];
+    const key = weaponKey(name);
+    if (!key || items.some((i) => i.key === key)) continue;
+    const weapon = weapons.some((w) => weaponKey(w.name) === key);
+    // How many one model can carry: "2 multi-meltas" in one line, or the
+    // same item offered in several separate options (a Defiler's two
+    // Hades lascannon swaps).
+    let perModel = 0;
+    let bestInLine = 1;
+    let allModels = false;
+    let replaced = false;
+    let perModels = 0;
+    // A bullet ("• 1 Cyclone Missile Launcher") belongs to the line above
+    // it, which says who can take it and how many.
+    let header = "";
+    for (const l of optionLines) {
+      if (!/^\s*[•-]/.test(l)) header = l;
+      const ctx = l === header ? l : `${header} ${l}`;
+      const text = looseText(l);
+      if (!text.includes(` ${key} `)) continue;
+      const n = new RegExp(` (\\d+) ${key} `).exec(text);
+      const count = n ? Number(n[1]) : 1;
+      perModel += count;
+      bestInLine = Math.max(bestInLine, count);
+      if (/\ball models\b/i.test(ctx)) allModels = true;
+      // "For every 5 models in this unit, 1 Terminator model can …"
+      const every = /\bfor every (\d+) models\b/i.exec(ctx);
+      if (every) perModels = Number(every[1]);
+      const cut = l.search(/\b(replaced with|equipped with)\b/i);
+      if (cut > 0 && looseText(l.slice(0, cut)).includes(` ${key} `)) replaced = true;
+    }
+    const max = models === 1 ? Math.max(1, perModel)
+      : perModels ? Math.max(1, Math.floor(models / perModels)) * bestInLine
+      : models * bestInLine;
+    const defaultCount = models === 1 || allModels || replaced ? max : 1;
+    items.push({
+      key, name, points: Number(m[1]), weapon, max, defaultCount,
+      // Non-weapon wargear is only there by default when an option line
+      // names it as the thing being replaced (a Shield Captain's
+      // Praesidium Shield); otherwise it's an add-on the player picks.
+      takenByDefault: weapon ? undefined : replaced,
+    });
+  }
+  return items;
+}
+
+// The unit's costed wargear with what this instance actually takes:
+// `taken` and `count` (0 when not taken), and `total` points.
+export function unitWargearCosts(unit) {
+  const items = wargearCostItems(unit);
+  if (items.length === 0) return [];
+  const carried = new Set();
+  if (items.some((i) => i.weapon)) {
+    const sel = selectedWeapons(unit);
+    for (const w of [...sel.ranged, ...sel.melee]) carried.add(weaponKey(w.name));
+  }
+  const counts = unit.wargearCounts || {};
+  return items.map((item) => {
+    const stored = counts[item.key];
+    let count;
+    if (item.weapon) {
+      count = carried.has(item.key) ? Math.max(1, Math.min(item.max, stored ?? item.defaultCount)) : 0;
+    } else {
+      count = Math.max(0, Math.min(item.max, stored ?? (item.takenByDefault ? item.defaultCount : 0)));
+    }
+    return { ...item, taken: count > 0, count, total: count * item.points };
+  });
+}
+
+// The key a weapon profile's name is matched to costed wargear by
+// ("Plasma cannon - Supercharge" → the "Plasma cannon" cost).
+export function weaponCostKey(name) {
+  return weaponKey(name || "");
+}
+
+export function wargearPoints(unit) {
+  return unitWargearCosts(unit).reduce((s, i) => s + i.total, 0);
 }
