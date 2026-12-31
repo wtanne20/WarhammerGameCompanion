@@ -354,7 +354,7 @@ const COST_LINE = /^\s*wargear cost:\s*\+\s*(\d+)\s*pts?\s+per\s+(.+?)\s*\.?\s*$
 // with: …" / "The Chapter Ancient is equipped with: Banner of Macragge; …"):
 // how many of each item the unit starts with. "This model"/"The X" lines
 // are one model; "Every"/"Each" lines are the rest of the unit.
-function startingKit(unit, models) {
+export function startingKit(unit, models) {
   const parts = (unit.loadout || "").split(/\s*\b(?:is|are) equipped with:\s*/i);
   if (parts.length < 2) return null;
   const segments = [];

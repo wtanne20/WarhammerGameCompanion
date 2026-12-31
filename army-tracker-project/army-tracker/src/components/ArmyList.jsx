@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Plus, Trash2, Shield, Share2, Upload, Copy, X, Check } from "lucide-react";
+import { Plus, Trash2, Shield, Share2, Upload, Copy, X, Check, Dices } from "lucide-react";
 import { factionAccent } from "../lib/catalog.js";
 import { isLibraryIcon } from "../lib/icons.js";
 import { withBase } from "../lib/paths.js";
@@ -24,7 +24,7 @@ function FactionBadge({ faction, icon }) {
 
 const LONG_PRESS_MS = 500;
 
-export default function ArmyList({ armies, meta, activeArmyId, onSelect, onCreate, onDelete, onDuplicate, onShare, onImport }) {
+export default function ArmyList({ armies, meta, activeArmyId, onSelect, onCreate, onDelete, onDuplicate, onShare, onExportYellowscribe, onImport }) {
   const synced = formatSyncDate(meta);
   const [selected, setSelected] = useState(() => new Set());
   // Long-press bookkeeping (one gesture at a time).
@@ -83,6 +83,10 @@ export default function ArmyList({ armies, meta, activeArmyId, onSelect, onCreat
 
   const doShare = async () => {
     try { await onShare(selectedIds()); } catch (err) { console.error("Failed to share armies", err); }
+    clearSelection();
+  };
+  const doYellowscribe = async () => {
+    try { await onExportYellowscribe(selectedIds()); } catch (err) { console.error("Failed to export for Yellowscribe", err); }
     clearSelection();
   };
   const doDuplicate = async () => {
@@ -166,6 +170,12 @@ export default function ArmyList({ armies, meta, activeArmyId, onSelect, onCreat
           Long-press a list to select · then share, duplicate or delete
         </p>
         <p className="fs9 uppercase tracking-widest text-center mt-2" style={{ color: "#4A505A" }}>
+          TTS saves a .ros roster for{" "}
+          <a href="https://yellowscribe.link" target="_blank" rel="noreferrer" style={{ color: "var(--wh-dim)", textDecoration: "underline" }}>
+            Yellowscribe
+          </a>
+        </p>
+        <p className="fs9 uppercase tracking-widest text-center mt-2" style={{ color: "#4A505A" }}>
           Unit stats &amp; points powered by{" "}
           <a href="https://40kdc.alpacasoft.dev" target="_blank" rel="noreferrer" style={{ color: "var(--wh-dim)", textDecoration: "underline" }}>
             40kdc-data
@@ -189,6 +199,12 @@ export default function ArmyList({ armies, meta, activeArmyId, onSelect, onCreat
               <Share2 size={18} />
               <span className="fs9 uppercase tracking-widest">Share</span>
             </button>
+            {onExportYellowscribe && (
+              <button onClick={doYellowscribe} className="flex-1 flex flex-col items-center gap-1 py-2 active:opacity-60" style={{ color: "var(--wh-text)" }} title="Export for Yellowscribe (Tabletop Simulator)">
+                <Dices size={18} />
+                <span className="fs9 uppercase tracking-widest">TTS</span>
+              </button>
+            )}
           </div>
         ) : (
           <button onClick={onCreate} className="w-full max-w-xl mx-auto flex items-center justify-center gap-2 py-4 font-display uppercase tracking-widest text-sm"

@@ -11,7 +11,7 @@ import { checkForDataUpdate } from "./lib/updateNotice.js";
 import { refreshDataFromRemote } from "./lib/remoteData.js";
 import { checkForAppUpdate, downloadAndInstallUpdate } from "./lib/appUpdate.js";
 import { THEME_CSS, loadTheme, saveTheme } from "./lib/theme.js";
-import { shareArmies, importArmy } from "./lib/shareArmy.js";
+import { shareArmies, shareArmiesYellowscribe, importArmy } from "./lib/shareArmy.js";
 import { loadOwned, saveOwned, loadOwnedPhotos, setOwnedPhoto, deleteOwnedPhoto } from "./lib/collection.js";
 import { fetchDetachments, detachmentsForFaction, armyDetachmentIds, combineDetachments, isMatchedPlay } from "./lib/detachments.js";
 import { fetchStratagems } from "./lib/stratagems.js";
@@ -309,6 +309,13 @@ export default function App() {
       console.error("Failed to share armies", err);
     }
   };
+  const handleExportYellowscribe = async (ids) => {
+    try {
+      await shareArmiesYellowscribe(ids, { catalog, detachments });
+    } catch (err) {
+      console.error("Failed to export armies for Yellowscribe", err);
+    }
+  };
   const handleDuplicateArmies = async (ids) => {
     const created = await duplicateArmies(ids);
     setArmies((prev) => [
@@ -595,7 +602,8 @@ export default function App() {
               onSelect={openArmy} onCreate={() => setCreatingArmy(true)}
               onDelete={(ids) => handleDeleteArmies(ids)}
               onDuplicate={(ids) => handleDuplicateArmies(ids)}
-              onShare={(ids) => handleShareArmies(ids)} onImport={() => setImportingArmy(true)} />
+              onShare={(ids) => handleShareArmies(ids)}
+              onExportYellowscribe={(ids) => handleExportYellowscribe(ids)} onImport={() => setImportingArmy(true)} />
           )}
 
           {tab === "units" && (
