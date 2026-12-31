@@ -3,7 +3,8 @@ import { Link2, Unlink, X, Plus, AlertTriangle, HelpCircle } from "lucide-react"
 import { unitMatchesAbility, isCharacterUnit, isEpicHero, isEnhancementEligible, enhancementIneligibleReason, enhancementCapStatus, isWarlordEligible, warlordIneligibleReason, WARLORD_RULE } from "../lib/detachments.js";
 import { attachmentRole } from "../lib/catalog.js";
 import { showRule } from "../lib/rules.js";
-import { SectionLabel, AbilityText } from "./shared.jsx";
+import { SectionLabel, AbilityText, SourceLink } from "./shared.jsx";
+import { unitSourceUrl } from "../lib/sources.js";
 
 function Chip({ active, accent, onClick, children }) {
   return (
@@ -104,7 +105,8 @@ export default function EffectsPanel({
             ) : attachedAbilities(leader).map((ab, i) => (
               <div key={i} className="mt-2">
                 <span className="font-semibold" style={{ color: "var(--wh-accent-gold)" }}>{ab.name}.</span>{" "}
-                <AbilityText text={ab.text} accent={accent} />
+                <AbilityText text={ab.text} accent={accent} />{" "}
+                <SourceLink href={unitSourceUrl(leader)} />
               </div>
             ))}
           </div>
@@ -121,7 +123,8 @@ export default function EffectsPanel({
             ) : attachedAbilities(support).map((ab, i) => (
               <div key={i} className="mt-2">
                 <span className="font-semibold" style={{ color: "var(--wh-accent-gold)" }}>{ab.name}.</span>{" "}
-                <AbilityText text={ab.text} accent={accent} />
+                <AbilityText text={ab.text} accent={accent} />{" "}
+                <SourceLink href={unitSourceUrl(support)} />
               </div>
             ))}
           </div>
@@ -222,7 +225,7 @@ export default function EffectsPanel({
                           </div>
                         </Chip>
                         {(e.text || e.legend) && (
-                          <button onClick={() => showRule({ title: e.name, text: e.text || e.legend })} className="p-1 active:opacity-60" style={{ color: "var(--wh-muted)" }} aria-label={`What does ${e.name} do?`}>
+                          <button onClick={() => showRule({ title: e.name, text: e.text || e.legend, source: e.sourceUrl })} className="p-1 active:opacity-60" style={{ color: "var(--wh-muted)" }} aria-label={`What does ${e.name} do?`}>
                             <HelpCircle size={15} />
                           </button>
                         )}
@@ -239,7 +242,8 @@ export default function EffectsPanel({
                     <AlertTriangle size={11} /> Also assigned elsewhere — an army normally carries only one
                   </div>
                 )}
-                <AbilityText text={selectedEnhancement.text} accent={accent} />
+                <AbilityText text={selectedEnhancement.text} accent={accent} />{" "}
+                <SourceLink href={selectedEnhancement.sourceUrl} />
               </div>
             )}
           </div>
@@ -278,7 +282,10 @@ export default function EffectsPanel({
 
         {matchedAbilities.map((a, i) => (
           <div key={i} className="px-3 py-2" style={{ background: "var(--wh-surface)" }}>
-            <div className="fs10 uppercase tracking-widest" style={{ color: "var(--wh-muted)" }}>Possible {a.source || "detachment"} bonus — verify</div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="fs10 uppercase tracking-widest" style={{ color: "var(--wh-muted)" }}>Possible {a.source || "detachment"} bonus — verify</span>
+              <SourceLink href={a.sourceUrl} />
+            </div>
             <span className="font-semibold" style={{ color: "var(--wh-accent-gold)" }}>{a.name}.</span>{" "}
             <AbilityText text={a.text} accent={accent} />
           </div>

@@ -1,10 +1,12 @@
 import { describeWeaponAbility } from "./weaponAbilities.js";
+import { coreRulesUrl } from "./sources.js";
 
 // One place to look up "what does this mean?" for anything tappable in the
 // app: weapon abilities ([ASSAULT], [ANTI-INFANTRY 4+]…), core unit
 // abilities (Deep Strike, Feel No Pain 5+…), characteristics (M, T, AP…)
 // and the unit keywords that carry a rule of their own (FLY, CHARACTER…).
-// Every lookup returns { title, text } or null — null means "no rule to
+// Every lookup returns { title, text, source } or null (`source` is the
+// Wahapedia page the text was condensed from, shown as a quiet link) — null means "no rule to
 // show", and callers render the term as plain text.
 
 // ---- popup bus -----------------------------------------------------------
@@ -38,6 +40,8 @@ export const STAT_RULES = {
   AP: { title: "Armour Penetration (AP)", text: "Worsens the target's saving throw by this amount — e.g. AP -2 turns a 3+ save into a 5+. Doesn't affect invulnerable saves." },
   D: { title: "Damage (D)", text: "How many wounds each unsaved attack inflicts on the model it's allocated to. Excess damage is lost when that model dies." },
 };
+
+for (const r of Object.values(STAT_RULES)) r.source = coreRulesUrl("2.-Profiles");
 
 // ---- unit keywords with a rule of their own ------------------------------
 // Condensed from the 11th-edition core rules (Wahapedia, plus reviewer
@@ -77,6 +81,8 @@ export const GAME_TERMS = [
   { match: "half-strength", title: "Half-strength", text: "A unit is at half-strength when it has half or fewer of its starting models left (single models: half or fewer of their wounds). At half-strength it takes Battle-shock tests." },
 ];
 
+for (const t of GAME_TERMS) t.source = coreRulesUrl();
+
 function gameTerm(text) {
   return GAME_TERMS.find((t) => new RegExp(`^(?:${t.match})$`, "i").test(text)) || null;
 }
@@ -106,7 +112,7 @@ export function indexCatalogRules(units) {
     for (const a of u.abilities || []) {
       if (a.type !== "Core" || !a.text) continue;
       const base = coreAbilityBase(a.name);
-      if (!coreAbilities.has(base.toLowerCase())) coreAbilities.set(base.toLowerCase(), { title: base, text: dropFlavor(a.text) });
+      if (!coreAbilities.has(base.toLowerCase())) coreAbilities.set(base.toLowerCase(), { title: base, text: dropFlavor(a.text), source: coreRulesUrl("Core-Abilities") });
     }
   }
   proseTermPattern = null;
@@ -121,13 +127,13 @@ export function lookupRule(term) {
   if (!term) return null;
   const clean = term.replace(/^\[|\]$/g, "").trim();
   const weapon = describeWeaponAbility(clean);
-  if (weapon) return { title: clean.toUpperCase(), text: weapon };
+  if (weapon) return { title: clean.toUpperCase(), text: weapon, source: coreRulesUrl("Core-Abilities") };
   const core = coreAbilityRule(clean);
-  if (core) return { title: clean, text: core.text };
+  if (core) return { title: clean, text: core.text, source: core.source };
   const kw = KEYWORD_RULES[clean.toUpperCase()];
-  if (kw) return { title: clean.toUpperCase(), text: kw };
+  if (kw) return { title: clean.toUpperCase(), text: kw, source: coreRulesUrl() };
   const game = gameTerm(clean);
-  if (game) return { title: game.title, text: game.text };
+  if (game) return { title: game.title, text: game.text, source: game.source };
   return null;
 }
 

@@ -320,6 +320,9 @@ function buildWahapediaCatalog({
         loadout: stripHtml(d.loadout).replace(/\s+/g, " ").trim(),
         canLead: canLeadByDs.get(d.id) || [],
         canBeLedBy: canBeLedByDs.get(d.id) || [],
+        // Wahapedia's own datasheet page, linked from the app as the source
+        // of this unit's abilities text (see src/lib/sources.js).
+        ...(d.link ? { sourceUrl: d.link } : {}),
       };
     })
     .filter((u) => u.composition.length > 0);
@@ -508,6 +511,9 @@ function build40kdcCatalog(ds, wahapediaCatalog, preferWahapediaNumbers) {
       loadout: enrichment.loadout || "",
       canLead: ds.bodyguardsAttachableFrom(u.id).map((x) => x.id),
       canBeLedBy: ds.leadersAttachableTo(u.id).map((x) => x.id),
+      // The abilities text comes from this Wahapedia datasheet, so it's the
+      // page the app cites for them.
+      ...(enrichment.sourceUrl ? { sourceUrl: enrichment.sourceUrl } : {}),
     };
     if (preferWahapediaNumbers && wahapedia && wahapedia.models.length && wahapedia.composition.length) {
       for (const field of WAHAPEDIA_NUMERIC_FIELDS) unit[field] = wahapedia[field];
@@ -1024,6 +1030,11 @@ async function main() {
   ] = await Promise.all(FILES.map(fetchCsv));
 
   const factionNames = new Map(factions.map((f) => [f.id, f.name]));
+  const factionLinks = new Map(factions.map((f) => [f.id, f.link]));
+  // Wahapedia anchors each detachment and stratagem on its faction page by
+  // name, every run of non-alphanumerics turned into one hyphen.
+  const anchor = (name) => String(name || "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  const CORE_RULES_URL = `${BASE}/the-rules/core-rules/`;
   const abilityLib = new Map(abilities.map((a) => [a.id, a]));
 
   const modelsByDs = groupBy(models, "datasheet_id");
@@ -1102,6 +1113,7 @@ async function main() {
     type: detachmentInfoById.get(detachmentId)?.type || "",
     forceDisposition: detachmentInfoById.get(detachmentId)?.force_disposition || "",
     tags: kdcTagsByName.get(normalizeName(rows[0].detachment)) || [],
+    ...(factionLinks.get(rows[0].faction_id) ? { sourceUrl: `${factionLinks.get(rows[0].faction_id)}#${anchor(rows[0].detachment)}` } : {}),
     abilities: rows.map((r) => ({
       name: r.name,
       legend: stripHtml(r.legend),
@@ -1123,6 +1135,11 @@ async function main() {
     })),
   }));
 
+  const stratagemSource = (r) => {
+    if (stratagemGroupName(r.type) === "Core") return `${CORE_RULES_URL}#${anchor(r.name.toUpperCase())}`;
+    const link = factionLinks.get(r.faction_id);
+    return link && r.detachment ? `${link}#${anchor(r.detachment)}` : null;
+  };
   const toStratagem = (r) => ({
     id: r.id,
     name: r.name,
@@ -1132,6 +1149,7 @@ async function main() {
     turn: r.turn,
     legend: stripHtml(r.legend),
     text: stripHtml(r.description),
+    ...(stratagemSource(r) ? { sourceUrl: stratagemSource(r) } : {}),
   });
   const coreStratagems = stratagems.filter((r) => stratagemGroupName(r.type) === "Core").map(toStratagem);
   const stratagemsByDetachment = {};

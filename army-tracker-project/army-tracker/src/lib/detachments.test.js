@@ -340,8 +340,9 @@ describe("combineDetachments (merge the army's picks into one detachment)", () =
     const combined = combineDetachments([REVEREND]);
     expect(combined.id).toBe("reverend");
     expect(combined.name).toBe("Reverend");
-    expect(combined.abilities).toEqual([{ ...REVEREND.abilities[0], source: "Reverend" }]);
-    expect(combined.enhancements).toEqual([{ ...REVEREND.enhancements[0], source: "Reverend" }]);
+    const sourceUrl = "https://wahapedia.ru/wh40k11ed/factions/space-marines#Reverend";
+    expect(combined.abilities).toEqual([{ ...REVEREND.abilities[0], source: "Reverend", sourceUrl }]);
+    expect(combined.enhancements).toEqual([{ ...REVEREND.enhancements[0], source: "Reverend", sourceUrl }]);
   });
 
   it("merges multiple detachments, tagging each rule with its source", () => {

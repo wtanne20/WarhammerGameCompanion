@@ -1,9 +1,12 @@
 import { useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { stratagemsForDetachment } from "../lib/stratagems.js";
-import { AbilityText } from "./shared.jsx";
+import { AbilityText, SourceLink } from "./shared.jsx";
+import { coreStratagemSourceUrl, detachmentSourceUrl } from "../lib/sources.js";
 
-export function StratagemRow({ s, accent }) {
+// `source` is the Wahapedia page the text came from; a synced stratagem
+// carries its own (`sourceUrl`), which wins.
+export function StratagemRow({ s, accent, source }) {
   const [open, setOpen] = useState(false);
   return (
     <div style={{ background: "var(--wh-surface-alt)" }}>
@@ -21,6 +24,7 @@ export function StratagemRow({ s, accent }) {
         <div className="px-3 pb-3 text-sm" style={{ color: "var(--wh-text-body)" }}>
           {s.legend && <p className="italic mb-2" style={{ color: "var(--wh-muted)" }}>{s.legend}</p>}
           <div><AbilityText text={s.text} accent={accent} /></div>
+          <div className="mt-2 flex justify-end"><SourceLink href={s.sourceUrl || source} label="Wahapedia" /></div>
         </div>
       )}
     </div>
@@ -64,13 +68,13 @@ export function StratagemFilters({ phase, setPhase, turn, setTurn, accent }) {
   );
 }
 
-function StratagemGroup({ title, list, empty, accent }) {
+function StratagemGroup({ title, list, empty, accent, sourceFor }) {
   return (
     <div>
       <div className="fs10 uppercase tracking-widest mb-1.5 px-1" style={{ color: "var(--wh-dim)" }}>{title}</div>
       {list.length > 0 ? (
         <div className="space-y-px">
-          {list.map((s) => (<StratagemRow key={s.id} s={s} accent={accent} />))}
+          {list.map((s) => (<StratagemRow key={s.id} s={s} accent={accent} source={sourceFor?.(s)} />))}
         </div>
       ) : (
         <p className="fs11 px-1" style={{ color: "var(--wh-dim)" }}>{empty}</p>
@@ -109,10 +113,10 @@ export default function StratagemsPanel({ stratagems, detachments = [], accent }
             <p className="fs11 px-1" style={{ color: "var(--wh-dim)" }}>Choose a detachment to see its stratagems here.</p>
           )}
           {groups.map(({ d, all }) => (
-            <StratagemGroup key={d.id} title={d.name} list={show(all)} accent={accent}
+            <StratagemGroup key={d.id} title={d.name} list={show(all)} accent={accent} sourceFor={() => detachmentSourceUrl(d)}
               empty={all.length ? "None right now." : "This detachment has no listed stratagems."} />
           ))}
-          <StratagemGroup title="Core stratagems" list={show(stratagems.core)} empty="None right now." accent={accent} />
+          <StratagemGroup title="Core stratagems" list={show(stratagems.core)} empty="None right now." accent={accent} sourceFor={coreStratagemSourceUrl} />
         </div>
       )}
     </div>
