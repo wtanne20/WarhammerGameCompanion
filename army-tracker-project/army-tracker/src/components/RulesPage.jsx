@@ -4,7 +4,8 @@ import { RULE_SECTIONS, TURN_ORDER } from "../lib/coreRules.js";
 import { detachmentsForFaction, isMatchedPlay } from "../lib/detachments.js";
 import { stratagemsForDetachment } from "../lib/stratagems.js";
 import { factionAccent } from "../lib/catalog.js";
-import { AbilityText } from "./shared.jsx";
+import { AbilityText, SourceLink } from "./shared.jsx";
+import { coreRulesUrl, coreStratagemSourceUrl, detachmentSourceUrl } from "../lib/sources.js";
 import MissionsReference from "./MissionsReference.jsx";
 import MapsReference from "./MapsReference.jsx";
 import DoctrineReference from "./DoctrineReference.jsx";
@@ -59,6 +60,7 @@ function HowToPlay() {
                       <AbilityText text={point} />
                     </li>
                   ))}
+                  <li className="flex justify-end"><SourceLink href={coreRulesUrl()} label="Wahapedia" /></li>
                 </ul>
               )}
             </div>
@@ -111,6 +113,7 @@ function DetachmentList({ detachments, stratagems, faction, factions, setFaction
         {list.length === 0 && <p className="fs12" style={{ color: "var(--wh-dim)" }}>No detachments listed for this faction.</p>}
         {list.map((d) => {
           const strats = stratagemsForDetachment(stratagems, d.id);
+          const source = detachmentSourceUrl(d);
           return (
             <Collapsible key={d.id} title={d.name}
               subtitle={[d.forceDisposition, `${d.enhancements.length} enhancements`, `${strats.length} stratagems`].filter(Boolean).join(" · ")}
@@ -122,7 +125,10 @@ function DetachmentList({ detachments, stratagems, faction, factions, setFaction
               )}>
               {d.abilities.map((a, i) => (
                 <div key={i}>
-                  <div className="font-semibold" style={{ color: "var(--wh-accent-gold)" }}>{a.name}</div>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="font-semibold" style={{ color: "var(--wh-accent-gold)" }}>{a.name}</span>
+                    {i === 0 && <SourceLink href={source} label="Wahapedia" />}
+                  </div>
                   <div className="text-sm mt-0.5 leading-relaxed"><AbilityText text={a.text} /></div>
                 </div>
               ))}
@@ -145,7 +151,7 @@ function DetachmentList({ detachments, stratagems, faction, factions, setFaction
               {strats.length > 0 && (
                 <div>
                   <div className="fs10 uppercase tracking-widest mb-1" style={{ color: "var(--wh-dim)" }}>Stratagems</div>
-                  <div className="space-y-px">{strats.map((s) => <StratagemRow key={s.id} s={s} accent={accent} />)}</div>
+                  <div className="space-y-px">{strats.map((s) => <StratagemRow key={s.id} s={s} accent={accent} source={source} />)}</div>
                 </div>
               )}
             </Collapsible>
@@ -170,7 +176,7 @@ function StratagemList({ stratagems }) {
       <StratagemFilters phase={phase} setPhase={setPhase} turn={turn} setTurn={setTurn} accent={accent} />
       <div className="space-y-px">
         {core.length === 0 && <p className="fs12" style={{ color: "var(--wh-dim)" }}>None for this phase and turn.</p>}
-        {core.map((s) => <StratagemRow key={s.id} s={s} accent={accent} />)}
+        {core.map((s) => <StratagemRow key={s.id} s={s} accent={accent} source={coreStratagemSourceUrl(s)} />)}
       </div>
     </div>
   );

@@ -5,7 +5,8 @@ import { armyPoints, factionAccent, armyEnhancementPoints } from "../lib/catalog
 import { showRule } from "../lib/rules.js";
 import { isLibraryIcon } from "../lib/icons.js";
 import { withBase } from "../lib/paths.js";
-import { UnitTile, SectionLabel, AbilityText } from "./shared.jsx";
+import { UnitTile, SectionLabel, AbilityText, SourceLink } from "./shared.jsx";
+import { detachmentSourceUrl, unitSourceUrl } from "../lib/sources.js";
 import StratagemsPanel from "./StratagemsPanel.jsx";
 import ObjectivesSection from "./ObjectivesSection.jsx";
 
@@ -83,7 +84,10 @@ function DetachmentCard({ detachment, playing, onRemove, accent }) {
         <div className="px-4 pb-3 space-y-3">
           {detachment.abilities.map((a, i) => (
             <div key={i}>
-              <div className="font-semibold" style={{ color: "var(--wh-accent-gold)" }}>{a.name}</div>
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="font-semibold" style={{ color: "var(--wh-accent-gold)" }}>{a.name}</span>
+                {i === 0 && <SourceLink href={detachmentSourceUrl(detachment)} label="Wahapedia" />}
+              </div>
               <div className="text-sm mt-0.5"><AbilityText text={a.text} accent={accent} /></div>
             </div>
           ))}
@@ -99,7 +103,7 @@ function DetachmentCard({ detachment, playing, onRemove, accent }) {
                       <div className="fs10 tnum mt-0.5" style={{ color: "var(--wh-muted)" }}>{e.points} pts</div>
                     </span>
                     {(e.text || e.legend) && (
-                      <button onClick={() => showRule({ title: e.name, text: e.text || e.legend })} className="p-1 active:opacity-60" style={{ color: "var(--wh-muted)" }} aria-label={`What does ${e.name} do?`}>
+                      <button onClick={() => showRule({ title: e.name, text: e.text || e.legend, source: detachmentSourceUrl(detachment) })} className="p-1 active:opacity-60" style={{ color: "var(--wh-muted)" }} aria-label={`What does ${e.name} do?`}>
                         <HelpCircle size={15} />
                       </button>
                     )}
@@ -244,7 +248,7 @@ export default function Roster({
             {warlordPerks.length > 0 ? (
               <div className="mt-1.5 space-y-1">
                 {warlordPerks.map((b) => (
-                  <button key={b.name} onClick={() => showRule({ title: b.name, text: b.text })} className="block w-full text-left fs11 active:opacity-70" style={{ color: "var(--wh-text-body)" }}>
+                  <button key={b.name} onClick={() => showRule({ title: b.name, text: b.text, source: unitSourceUrl(currentWarlord) })} className="block w-full text-left fs11 active:opacity-70" style={{ color: "var(--wh-text-body)" }}>
                     <span className="font-semibold" style={{ color: "var(--wh-accent-gold)" }}>{b.name}.</span>{" "}
                     {b.text}
                     {b.cp && <span style={{ color: "var(--wh-muted)" }}> Not while your Warlord is destroyed.</span>}

@@ -1,9 +1,10 @@
 import { Fragment, useEffect, useState } from "react";
-import { Link2, Copy, Trash2, X } from "lucide-react";
+import { Link2, Copy, Trash2, X, ExternalLink } from "lucide-react";
 import { factionAccent, unitPoints, compositionOption, currentWounds, maxWounds, modelWounds } from "../lib/catalog.js";
 import { parseWeaponAbilities } from "../lib/weaponAbilities.js";
 import { showRule, onShowRule, lookupRule, tokenizeRulesText, STAT_RULES } from "../lib/rules.js";
 import { useCloseOnBack } from "../lib/useCloseOnBack.js";
+import { coreRulesUrl } from "../lib/sources.js";
 
 export const STAT_ORDER = ["M", "T", "Sv", "W", "Ld", "OC"];
 export const STAT_LABELS = {
@@ -155,6 +156,23 @@ export function SectionLabel({ children, icon, accent }) {
   );
 }
 
+// A deliberately quiet citation: a dim arrow (or "Wahapedia ↗" with
+// `label`) that opens the page the rules text was taken from. Kept small
+// and low-contrast so it never competes with the rule itself; the padding
+// gives a thumb something to hit. Renders nothing without a URL.
+export function SourceLink({ href, label, className = "", title = "Source: Wahapedia" }) {
+  if (!href) return null;
+  return (
+    <a href={href} target="_blank" rel="noreferrer" title={title} aria-label={title}
+      onClick={(e) => e.stopPropagation()}
+      className={`inline-flex items-center gap-1 align-middle p-1 -m-1 active:opacity-100 ${className}`}
+      style={{ color: "var(--wh-dim)", opacity: 0.55, textDecoration: "none" }}>
+      {label && <span className="fs9 uppercase tracking-widest">{label}</span>}
+      <ExternalLink size={label ? 9 : 10} strokeWidth={1.75} />
+    </a>
+  );
+}
+
 // Bottom sheet that shows a rule's explanation. Mounted once (in App); any
 // tappable term anywhere calls showRule() from lib/rules.js to open it.
 export function RuleSheet() {
@@ -171,6 +189,9 @@ export function RuleSheet() {
           <button onClick={() => setRule(null)} className="p-1 -mr-1 active:opacity-60" style={{ color: "var(--wh-muted)" }}><X size={20} /></button>
         </div>
         <div className="mt-2 text-base leading-relaxed"><AbilityText text={rule.text} /></div>
+        {rule.source && (
+          <div className="mt-4 flex justify-end"><SourceLink href={rule.source} label="Wahapedia" /></div>
+        )}
       </div>
     </div>
   );
@@ -200,7 +221,7 @@ export function WeaponAbilityChips({ kw }) {
     <div className="mt-1.5 flex flex-wrap gap-1">
       {abilities.map((a) => (
         <button key={a.label} disabled={!a.description}
-          onClick={() => showRule({ title: a.label.toUpperCase(), text: a.description })}
+          onClick={() => showRule({ title: a.label.toUpperCase(), text: a.description, source: coreRulesUrl("Core-Abilities") })}
           className="fs11 uppercase tracking-wider px-2 py-0.5 active:opacity-70"
           style={{
             background: "var(--wh-surface-alt)",

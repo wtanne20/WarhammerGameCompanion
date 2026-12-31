@@ -2,7 +2,8 @@ import { useState } from "react";
 import { ChevronLeft, Trash2, Shield, Swords, Camera, Check, SlidersHorizontal, Minus, Plus } from "lucide-react";
 import { factionAccent, unitPoints, compositionOption, selectedWeapons, unitWargearCosts, weaponCostKey } from "../lib/catalog.js";
 import { showRule, coreAbilityRule, lookupRule } from "../lib/rules.js";
-import { Placeholder, UnitPhoto, SectionLabel, WeaponTable, WeaponCostChip, ProfileStats, WoundTracker, AbilityText, RuleTerm } from "./shared.jsx";
+import { Placeholder, UnitPhoto, SectionLabel, WeaponTable, WeaponCostChip, ProfileStats, WoundTracker, AbilityText, RuleTerm, SourceLink } from "./shared.jsx";
+import { unitSourceUrl, coreRulesUrl } from "../lib/sources.js";
 import EffectsPanel from "./EffectsPanel.jsx";
 import PhotoFlow from "./PhotoFlow.jsx";
 
@@ -11,14 +12,14 @@ import PhotoFlow from "./PhotoFlow.jsx";
 // collapsed to tap-to-read chips; the unit's own abilities stay in full.
 const SHARED_ABILITY_TYPES = { Core: "Core", Faction: "Army rules" };
 
-function SharedAbilityChips({ label, abilities }) {
+function SharedAbilityChips({ label, abilities, source }) {
   if (abilities.length === 0) return null;
   return (
     <div className="px-4 py-3" style={{ background: "var(--wh-surface)" }}>
       <div className="fs11 uppercase tracking-widest mb-2" style={{ color: "var(--wh-muted)" }}>{label} · tap to read</div>
       <div className="flex flex-wrap gap-1.5">
         {abilities.map((a) => (
-          <button key={a.name} onClick={() => showRule({ title: a.name, text: (a.type === "Core" && coreAbilityRule(a.name)?.text) || a.text })}
+          <button key={a.name} onClick={() => showRule({ title: a.name, text: (a.type === "Core" && coreAbilityRule(a.name)?.text) || a.text, source: a.type === "Core" ? coreRulesUrl("Core-Abilities") : source })}
             className="fs12 uppercase tracking-wider px-2.5 py-1.5 active:opacity-70"
             style={{ background: "var(--wh-surface-alt)", color: "var(--wh-text)", borderBottom: "1px dotted var(--wh-accent-gold)" }}>
             {a.name}
@@ -86,6 +87,7 @@ export default function Datasheet({
   const [photoOpen, setPhotoOpen] = useState(false);
   const abilities = unit.abilities || [];
   const ownAbilities = abilities.filter((a) => !SHARED_ABILITY_TYPES[a.type]);
+  const sourceUrl = unitSourceUrl(unit);
   const selectedComposition = compositionOption(unit);
   const weapons = selectedWeapons(unit);
   const [editingLoadout, setEditingLoadout] = useState(false);
@@ -227,12 +229,15 @@ export default function Datasheet({
           <div className="mt-2 space-y-px">
             {ownAbilities.map((ab, i) => (
               <div key={i} className="px-4 py-3" style={{ background: "var(--wh-surface)" }}>
-                <div className="font-semibold" style={{ color: "var(--wh-accent-gold)" }}>{ab.name}</div>
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="font-semibold" style={{ color: "var(--wh-accent-gold)" }}>{ab.name}</span>
+                  <SourceLink href={sourceUrl} />
+                </div>
                 <div className="text-sm mt-1 leading-relaxed"><AbilityText text={ab.text} /></div>
               </div>
             ))}
             {Object.entries(SHARED_ABILITY_TYPES).map(([type, label]) => (
-              <SharedAbilityChips key={type} label={label} abilities={abilities.filter((a) => a.type === type)} />
+              <SharedAbilityChips key={type} label={label} abilities={abilities.filter((a) => a.type === type)} source={sourceUrl} />
             ))}
           </div>
         </section>

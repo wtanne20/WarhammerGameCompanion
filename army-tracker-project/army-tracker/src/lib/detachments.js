@@ -7,6 +7,7 @@
 
 import { withBase } from "./paths.js";
 import { getCachedRemote } from "./remoteData.js";
+import { detachmentSourceUrl, coreRulesUrl } from "./sources.js";
 
 export async function fetchDetachments() {
   const cached = await getCachedRemote("detachments");
@@ -98,6 +99,7 @@ export function enhancementIneligibleReason(unit, enhancement) {
 export const WARLORD_RULE = {
   title: "Warlord",
   text: "Before the battle, pick one CHARACTER unit with the same faction keyword as your army to be your WARLORD — that model gains the WARLORD keyword for the battle (11e edition §25 Muster Armies). Epic Heroes can be your Warlord too. The choice is optional: an army without a Warlord plays fine.",
+  source: coreRulesUrl("Muster-Armies"),
 };
 
 // A Characters-role unit — Epic Heroes included, since §25.04 only requires
@@ -223,13 +225,15 @@ export function detachmentAvailability(candidate, selected, budget) {
 // The army's detachments merged into one detachment-shaped object, so
 // everything that reads detachment rules/enhancements (EffectsPanel,
 // enhancement points) works unchanged. Each rule and enhancement keeps the
-// name of the detachment it came from.
+// name of the detachment it came from, and the Wahapedia page it was
+// taken from (`sourceUrl`, for the quiet source links).
 export function combineDetachments(selected) {
   if (selected.length === 0) return null;
+  const tag = (d) => ({ source: d.name, sourceUrl: detachmentSourceUrl(d) });
   return {
     id: selected.map((d) => d.id).join("+"),
     name: selected.map((d) => d.name).join(" + "),
-    abilities: selected.flatMap((d) => d.abilities.map((a) => ({ ...a, source: d.name }))),
-    enhancements: selected.flatMap((d) => d.enhancements.map((e) => ({ ...e, source: d.name }))),
+    abilities: selected.flatMap((d) => d.abilities.map((a) => ({ ...a, ...tag(d) }))),
+    enhancements: selected.flatMap((d) => d.enhancements.map((e) => ({ ...e, ...tag(d) }))),
   };
 }

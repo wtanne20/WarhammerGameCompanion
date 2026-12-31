@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { AbilityText } from "./shared.jsx";
+import { AbilityText, SourceLink } from "./shared.jsx";
+import { WAHAPEDIA_BASE } from "../lib/sources.js";
 
 // Rules > Doctrines: a quick reference for the faction doctrine abilities in
 // 11th edition. The big one is the Adeptus Astartes Combat Doctrines (three
@@ -24,10 +25,11 @@ function Row({ title, subtitle, children, defaultOpen = false }) {
   );
 }
 
-function DoctrineBody({ text }) {
+function DoctrineBody({ text, source }) {
   return (
     <div className="text-sm leading-relaxed">
       <AbilityText text={text} />
+      <div className="mt-2 flex justify-end"><SourceLink href={source} label="Wahapedia" /></div>
     </div>
   );
 }
@@ -50,6 +52,7 @@ Unless otherwise stated:
 const KILL_TEAM_DOCTRINES = [
   {
     title: "Fortis Doctrines",
+    source: `${WAHAPEDIA_BASE}/factions/space-marines/Fortis-Kill-Team`,
     subtitle: "Fortis Kill Team",
     text: `This unit’s attacks that target a unit:
 • Below starting strength, have +1 to hit rolls.
@@ -57,17 +60,20 @@ const KILL_TEAM_DOCTRINES = [
   },
   {
     title: "Indomitor Doctrines",
+    source: `${WAHAPEDIA_BASE}/factions/space-marines/Indomitor-Kill-Team`,
     subtitle: "Indomitor Kill Team",
     text: `• This unit’s ranged attacks that target the closest eligible enemy unit, have +1 S.
 • If this unit made a charge move this turn, this unit’s melee attacks have +1 S.`,
   },
   {
     title: "Spectrus Doctrines",
+    source: `${WAHAPEDIA_BASE}/factions/space-marines/Spectrus-Kill-Team`,
     subtitle: "Spectrus Kill Team",
     text: `At the end of your opponent’s Fight phase, if this unit is unengaged, you can place this unit in strategic reserves.`,
   },
   {
     title: "Talonstrike Doctrines",
+    source: `${WAHAPEDIA_BASE}/factions/space-marines/Talonstrike-Kill-Team`,
     subtitle: "Talonstrike Kill Team",
     text: `In a turn this unit was set up on the battlefield:
 • This unit’s attacks have +1 AP.
@@ -75,6 +81,7 @@ const KILL_TEAM_DOCTRINES = [
   },
   {
     title: "Proteus Doctrines",
+    source: `${WAHAPEDIA_BASE}/factions/imperial-agents/Proteus-Kill-Team`,
     subtitle: "Proteus Kill Team (Agents of the Imperium)",
     text: `Each time a model in this unit makes an attack that targets a unit that is not Below Half-strength, add 1 to the Hit roll.`,
   },
@@ -88,12 +95,12 @@ export default function DoctrineReference() {
       </p>
 
       <Row title="Combat Doctrines" subtitle="Adeptus Astartes — pick one each Command phase" defaultOpen>
-        <DoctrineBody text={COMBAT_DOCTRINES} />
+        <DoctrineBody text={COMBAT_DOCTRINES} source={`${WAHAPEDIA_BASE}/factions/space-marines#Combat-Doctrines`} />
       </Row>
 
       {KILL_TEAM_DOCTRINES.map((d) => (
         <Row key={d.title} title={d.title} subtitle={d.subtitle}>
-          <DoctrineBody text={d.text} />
+          <DoctrineBody text={d.text} source={d.source} />
         </Row>
       ))}
     </div>

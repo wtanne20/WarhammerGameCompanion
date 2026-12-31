@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { Search, X } from "lucide-react";
 import { buildKeywordDictionary } from "../lib/keywordDictionary.js";
-import { AbilityText } from "./shared.jsx";
+import { AbilityText, SourceLink } from "./shared.jsx";
+import { coreRulesUrl } from "../lib/sources.js";
 
 // Keyword dictionary for the Rules tab: a searchable list of every keyword
 // and game term with a verified definition (see lib/keywordDictionary.js —
@@ -104,6 +105,7 @@ export default function KeywordDictionary({ catalog = [] }) {
                   {isOpen && (
                     <div className="px-4 pb-4 text-sm leading-relaxed">
                       <AbilityText text={e.text} />
+                      <div className="mt-2 flex justify-end"><SourceLink href={coreRulesUrl(e.category === "Core ability" || e.category === "Weapon ability" ? "Core-Abilities" : undefined)} label="Wahapedia" /></div>
                     </div>
                   )}
                 </div>
