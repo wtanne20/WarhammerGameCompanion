@@ -32,8 +32,19 @@ export default function ArmyList({ armies, meta, activeArmyId, onSelect, onCreat
   const longPressed = useRef(false);
   const touchStart = useRef(null);
 
-  const inSelection = selected.size > 0;
-  const clearSelection = () => setSelected(new Set());
+  // Select mode can also be entered with nothing picked yet (the header's
+  // Select button, for mouse users who won't think to long-press).
+  const [selectMode, setSelectMode] = useState(false);
+  const inSelection = selectMode || selected.size > 0;
+  const none = selected.size === 0;
+  const clearSelection = () => { setSelected(new Set()); setSelectMode(false); };
+
+  useEffect(() => {
+    if (!inSelection) return;
+    const onKey = (e) => { if (e.key === "Escape") clearSelection(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [inSelection]);
 
   // If a selected army disappears (e.g. the user confirms a delete), drop it
   // from the selection so the action bar reverts automatically.
@@ -41,7 +52,9 @@ export default function ArmyList({ armies, meta, activeArmyId, onSelect, onCreat
     const existing = new Set(armies.map((a) => a.id));
     setSelected((prev) => {
       const next = new Set([...prev].filter((id) => existing.has(id)));
-      return next.size === prev.size ? prev : next;
+      if (next.size === prev.size) return prev;
+      if (next.size === 0) setSelectMode(false);
+      return next;
     });
   }, [armies]);
 
@@ -105,9 +118,18 @@ export default function ArmyList({ armies, meta, activeArmyId, onSelect, onCreat
             {synced ? ` · data as of ${synced}` : ""}
           </p>
         </div>
-        <button onClick={onImport} className="shrink-0 p-2 active:opacity-70" title="Import army" style={{ color: "var(--wh-muted)" }}>
-          <Upload size={20} />
-        </button>
+        <div className="shrink-0 flex items-center gap-1">
+          {armies.length > 0 && !inSelection && (
+            <button onClick={() => setSelectMode(true)}
+              className="flex items-center gap-1 px-2 py-2 fs10 uppercase tracking-widest active:opacity-70 hover:opacity-80"
+              title="Select armies to share, export, duplicate or delete" style={{ color: "var(--wh-muted)" }}>
+              <Check size={16} /> Select
+            </button>
+          )}
+          <button onClick={onImport} className="p-2 active:opacity-70 hover:opacity-80" title="Import army" style={{ color: "var(--wh-muted)" }}>
+            <Upload size={20} />
+          </button>
+        </div>
       </header>
 
       <div className="px-4 pt-4">
@@ -121,10 +143,17 @@ export default function ArmyList({ armies, meta, activeArmyId, onSelect, onCreat
           <>
             {inSelection && (
               <div className="flex items-center justify-between mb-2 px-1">
-                <span className="fs11 uppercase tracking-widest" style={{ color: "var(--wh-accent-gold)" }}>{selected.size} selected</span>
-                <button onClick={clearSelection} className="flex items-center gap-1 fs11 uppercase tracking-widest active:opacity-60" style={{ color: "var(--wh-muted)" }}>
-                  <X size={13} /> Deselect all
-                </button>
+                <span className="fs11 uppercase tracking-widest" style={{ color: "var(--wh-accent-gold)" }}>{none ? "Tap armies to select" : `${selected.size} selected`}</span>
+                <div className="flex items-center gap-4">
+                  {selected.size < armies.length && (
+                    <button onClick={() => setSelected(new Set(armies.map((a) => a.id)))} className="flex items-center gap-1 fs11 uppercase tracking-widest active:opacity-60 hover:opacity-80" style={{ color: "var(--wh-muted)" }}>
+                      <Check size={13} /> All
+                    </button>
+                  )}
+                  <button onClick={clearSelection} className="flex items-center gap-1 fs11 uppercase tracking-widest active:opacity-60 hover:opacity-80" style={{ color: "var(--wh-muted)" }}>
+                    <X size={13} /> Done
+                  </button>
+                </div>
               </div>
             )}
             <div className="space-y-2">
@@ -167,7 +196,7 @@ export default function ArmyList({ armies, meta, activeArmyId, onSelect, onCreat
         )}
 
         <p className="fs9 uppercase tracking-widest text-center mt-6" style={{ color: "#4A505A" }}>
-          Long-press a list to select · then share, duplicate or delete
+          Long-press, right-click or tap Select · then share, duplicate or delete
         </p>
         <p className="fs9 uppercase tracking-widest text-center mt-2" style={{ color: "#4A505A" }}>
           TTS saves a .ros roster for{" "}
@@ -187,20 +216,20 @@ export default function ArmyList({ armies, meta, activeArmyId, onSelect, onCreat
         {inSelection ? (
           <div className="w-full max-w-xl mx-auto flex items-center gap-2 p-2" style={{ background: "var(--wh-surface)", border: "1px solid var(--wh-border)" }}>
             <span className="fs11 uppercase tracking-widest shrink-0 pl-2" style={{ color: "var(--wh-accent-gold)" }}>{selected.size}</span>
-            <button onClick={() => onDelete(selectedIds())} className="flex-1 flex flex-col items-center gap-1 py-2 active:opacity-60" style={{ color: "var(--wh-text)" }} title="Delete selected">
+            <button onClick={() => onDelete(selectedIds())} disabled={none} className="flex-1 flex flex-col items-center gap-1 py-2 active:opacity-60 hover:opacity-80 disabled:opacity-30" style={{ color: "var(--wh-text)" }} title="Delete selected">
               <Trash2 size={18} />
               <span className="fs9 uppercase tracking-widest">Delete</span>
             </button>
-            <button onClick={doDuplicate} className="flex-1 flex flex-col items-center gap-1 py-2 active:opacity-60" style={{ color: "var(--wh-text)" }} title="Duplicate selected">
+            <button onClick={doDuplicate} disabled={none} className="flex-1 flex flex-col items-center gap-1 py-2 active:opacity-60 hover:opacity-80 disabled:opacity-30" style={{ color: "var(--wh-text)" }} title="Duplicate selected">
               <Copy size={18} />
               <span className="fs9 uppercase tracking-widest">Duplicate</span>
             </button>
-            <button onClick={doShare} className="flex-1 flex flex-col items-center gap-1 py-2 active:opacity-60" style={{ color: "var(--wh-text)" }} title="Share selected">
+            <button onClick={doShare} disabled={none} className="flex-1 flex flex-col items-center gap-1 py-2 active:opacity-60 hover:opacity-80 disabled:opacity-30" style={{ color: "var(--wh-text)" }} title="Share selected">
               <Share2 size={18} />
               <span className="fs9 uppercase tracking-widest">Share</span>
             </button>
             {onExportYellowscribe && (
-              <button onClick={doYellowscribe} className="flex-1 flex flex-col items-center gap-1 py-2 active:opacity-60" style={{ color: "var(--wh-text)" }} title="Export for Yellowscribe (Tabletop Simulator)">
+              <button onClick={doYellowscribe} disabled={none} className="flex-1 flex flex-col items-center gap-1 py-2 active:opacity-60 hover:opacity-80 disabled:opacity-30" style={{ color: "var(--wh-text)" }} title="Export for Yellowscribe (Tabletop Simulator)">
                 <Dices size={18} />
                 <span className="fs9 uppercase tracking-widest">TTS</span>
               </button>

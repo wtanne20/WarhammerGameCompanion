@@ -86,6 +86,7 @@ The UI is split across `src/App.jsx` and the components in `src/components/`. Th
 | `shareArmy.js` | Export/import armies as standalone JSON files. Supports single and multi-army exports. `parseArmyImport` normalizes both formats to an array. `importArmy` accepts one or many and returns the created armies. Also `shareArmiesYellowscribe` (one `.ros` per army) |
 | `yellowscribe.js` | `armyToRos`: writes an army as a BattleScribe 11e roster (`.ros` XML) for Yellowscribe (yellowscribe.link → Tabletop Simulator). Only emits what Yellowscribe's `bin/roszParser.js` reads; checked against that parser for every catalog unit |
 | `remoteData.js` | On-open check for newer rules data (native app only) |
+| `install.js` | Web-build "Get the app" helpers: device detection, installed check, Chrome/Edge install prompt capture, `navigator.storage.persist()` request. Used by Settings' Get the app section |
 | `appUpdate.js` | On-open check for a newer Android build via GitHub Releases API (native app only) |
 | `collection.js` | Collection tracking (owned units) |
 | `coreRules.js`, `rules.js`, `detachments.js`, `stratagems.js`, `dispositions.js`, `primary.js`, `secondaries.js`, `missionText.js` | Rules data accessors |
