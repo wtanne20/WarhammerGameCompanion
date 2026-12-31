@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState } from "react";
 import { Link2, Copy, Trash2, X } from "lucide-react";
-import { factionAccent, unitPoints, wargearPoints, compositionOption, currentWounds, maxWounds, modelWounds } from "../lib/catalog.js";
+import { factionAccent, unitPoints, compositionOption, currentWounds, maxWounds, modelWounds } from "../lib/catalog.js";
 import { parseWeaponAbilities } from "../lib/weaponAbilities.js";
 import { showRule, onShowRule, lookupRule, tokenizeRulesText, STAT_RULES } from "../lib/rules.js";
 import { useCloseOnBack } from "../lib/useCloseOnBack.js";
@@ -399,9 +399,6 @@ export function UnitTile({ unit, armyUnits = [], selected = false, editing = fal
             </div>
             <div className="text-right shrink-0">
               <div className="font-display text-sm tnum" style={{ color: "var(--wh-accent-gold)" }}>{unitPoints(unit)}</div>
-              {wargearPoints(unit) > 0 && (
-                <div className="fs9 tnum uppercase tracking-widest" style={{ color: "var(--wh-muted)" }}>+{wargearPoints(unit)} gear</div>
-              )}
             </div>
           </div>
           {primaryModel && (
