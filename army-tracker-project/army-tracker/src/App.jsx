@@ -256,11 +256,21 @@ export default function App() {
     })();
   }, [army]);
 
+  // A unit picked on one visit to the army page must not carry over to the
+  // next: on wide screens the bottom nav stays visible while a datasheet is
+  // open, so without this, leaving and reopening an army (or shrinking the
+  // window) lands on that old datasheet instead of the army overview.
+  const changeTab = (next) => {
+    setSelectedUnitId(null);
+    setTab(next);
+  };
+
   const openArmy = async (id) => {
     const loaded = await loadArmy(id);
     setArmy({ ...loaded, units: refreshUnits(loaded.units, catalog) });
     setActiveArmyIdState(id);
     await setActiveArmyId(id);
+    setSelectedUnitId(null);
     setTab("units");
   };
   const pickFaction = async (faction) => {
@@ -270,6 +280,7 @@ export default function App() {
     setActiveArmyIdState(created.id);
     await setActiveArmyId(created.id);
     setCreatingArmy(false);
+    setSelectedUnitId(null);
     setTab("units");
   };
   const handleDeleteArmies = (ids) => {
@@ -668,7 +679,7 @@ export default function App() {
               theme={theme} onSetTheme={handleSetTheme} catalog={catalog} />
           )}
 
-          <BottomNav tab={tab} onChange={setTab} />
+          <BottomNav tab={tab} onChange={changeTab} />
         </>
       )}
 

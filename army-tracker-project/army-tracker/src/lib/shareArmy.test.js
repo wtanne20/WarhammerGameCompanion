@@ -151,3 +151,34 @@ describe("armiesExportPayload", () => {
     await expect(armiesExportPayload(["does-not-exist"])).rejects.toThrow();
   });
 });
+
+describe("share/import round trip keeps attachments", () => {
+  it("exports leader and support links", async () => {
+    const orig = await makeArmyWithAttachments();
+    const payload = await armiesExportPayload([orig.id]);
+    const marine = payload.armies[0].units.find((u) => u.name === "Marine");
+    expect(marine.leaderInstId).toBe("L1");
+    expect(marine.supportInstId).toBe("S1");
+  });
+
+  it("remaps attachments and the warlord onto the imported army's new instIds", async () => {
+    const orig = await makeArmyWithAttachments();
+    await saveArmy({ ...(await loadArmy(orig.id)), warlordInstId: "L1" });
+    const payload = await armiesExportPayload([orig.id]);
+    const [imported] = await importArmy(parseArmyImport(JSON.stringify(payload)));
+    const reloaded = await loadArmy(imported.id);
+    const byName = Object.fromEntries(reloaded.units.map((u) => [u.name, u]));
+    expect(byName.Captain.instId).not.toBe("L1");
+    expect(byName.Marine.leaderInstId).toBe(byName.Captain.instId);
+    expect(byName.Marine.supportInstId).toBe(byName.Ancient.instId);
+    expect(reloaded.warlordInstId).toBe(byName.Captain.instId);
+  });
+
+  it("drops a link to a unit that isn't in the file", async () => {
+    const [imported] = await importArmy({
+      name: "Orphan", faction: "Adeptus Astartes",
+      units: [{ instId: "M9", name: "Marine", points: 100, leaderInstId: "GONE" }],
+    });
+    expect(imported.units[0].leaderInstId).toBeUndefined();
+  });
+});
