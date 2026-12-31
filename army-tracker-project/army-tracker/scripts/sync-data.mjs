@@ -314,6 +314,10 @@ function buildWahapediaCatalog({
         abilities: dsAbilities,
         keywords: dsKeywords,
         wargearOptions,
+        // "This model is equipped with: 3 dark lances; bladevanes." — the
+        // starting kit, which says how many of a costed weapon a unit
+        // starts with (see wargearCostItems in src/lib/catalog.js).
+        loadout: stripHtml(d.loadout).replace(/\s+/g, " ").trim(),
         canLead: canLeadByDs.get(d.id) || [],
         canBeLedBy: canBeLedByDs.get(d.id) || [],
       };
@@ -475,6 +479,7 @@ function build40kdcCatalog(ds, wahapediaCatalog, preferWahapediaNumbers) {
       abilities: enrichment.abilities || [],
       keywords: [...(u.raw.keywords || []), ...(u.raw.faction_keywords || [])],
       wargearOptions: enrichment.wargearOptions || [],
+      loadout: enrichment.loadout || "",
       canLead: ds.bodyguardsAttachableFrom(u.id).map((x) => x.id),
       canBeLedBy: ds.leadersAttachableTo(u.id).map((x) => x.id),
     };

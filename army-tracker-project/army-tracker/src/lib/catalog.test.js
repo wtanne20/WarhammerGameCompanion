@@ -16,6 +16,9 @@ import {
   isEnhancementSelected,
   armyEnhancementPoints,
   defaultWeaponSelection,
+  wargearPoints,
+  unitWargearCosts,
+  wargearCostItems,
 } from "./catalog.js";
 
 // ---------------------------------------------------------------------------
@@ -397,5 +400,97 @@ describe("defaultWeaponSelection", () => {
       ],
     };
     expect(defaultWeaponSelection(unit).ranged).toEqual(["Lasgun"]);
+  });
+});
+
+describe("wargear costs", () => {
+  const w = (name) => ({ name, range: "18\"", A: 1, skill: 3, S: 5, AP: 0, D: 1, kw: "" });
+  const atv = {
+    id: "atv", name: "ATVs", composition: [{ description: "1 model", points: 65 }, { description: "2 models", points: 130 }],
+    compositionIndex: 1, compositionText: "1 model, 2 models", models: [{ name: "ATV", W: 8 }],
+    ranged: [w("Onslaught Gatling Cannon"), w("Multi-melta")], melee: [w("Armoured Impact")],
+    wargearOptions: [
+      "All models in this unit can each have their Onslaught Gatling Cannon replaced with 1 Multi-melta.",
+      "Wargear cost: +5 pts per Multi-melta",
+    ],
+  };
+  const meltas = { ranged: ["Multi-melta"], melee: ["Armoured Impact"] };
+
+  it("adds nothing for the default loadout", () => {
+    expect(wargearPoints(atv)).toBe(0);
+    expect(unitPoints(atv)).toBe(130);
+  });
+
+  it("charges per weapon once the costed weapon is in the loadout", () => {
+    const u = { ...atv, weaponSelection: meltas };
+    expect(unitWargearCosts(u)[0]).toMatchObject({ name: "Multi-melta", taken: true, count: 2, max: 2, total: 10 });
+    expect(unitPoints(u)).toBe(140);
+    expect(armyPoints({ units: [u, atv] })).toBe(270);
+  });
+
+  it("uses the chosen count, kept within what the unit can carry", () => {
+    expect(unitPoints({ ...atv, weaponSelection: meltas, wargearCounts: { "multi melta": 1 } })).toBe(135);
+    expect(unitPoints({ ...atv, weaponSelection: meltas, compositionIndex: 0, wargearCounts: { "multi melta": 2 } })).toBe(70);
+  });
+
+  it("switches non-weapon wargear on and off, defaulting to on when it's replaceable kit", () => {
+    const captain = {
+      id: "sc", name: "Shield Captain", composition: [{ description: "1 model", points: 180 }], compositionIndex: 0,
+      compositionText: "1 model", models: [{ name: "Shield Captain", W: 6 }], ranged: [], melee: [w("Pyrithite Spear"), w("Castellan Axe")],
+      wargearOptions: [
+        "This model’s Pyrithite Spear and Praesidium Shield can be replaced with one of the following:\n• Castellan Axe",
+        "Wargear cost: +35 pts per Praesidium Shield",
+      ],
+    };
+    expect(unitPoints(captain)).toBe(215);
+    expect(unitPoints({ ...captain, wargearCounts: { "praesidium shield": 0 } })).toBe(180);
+  });
+
+  it("limits 'for every 5 models' options by unit size", () => {
+    const squad = {
+      id: "t", name: "Terminators", composition: [{ description: "10 models", points: 340 }], compositionIndex: 0,
+      compositionText: "10 Terminator models", models: [{ name: "Terminator", W: 3 }],
+      ranged: [w("Storm Bolter"), w("Cyclone Missile Launcher - Krak")], melee: [w("Power Fist")],
+      wargearOptions: [
+        "For every 5 models in this unit, 1 Terminator model can have their Storm Bolter replaced with one of the following:\n• 1 Cyclone Missile Launcher and 1 Storm Bolter",
+        "Wargear cost: +10 pts per Cyclone Missile Launcher",
+      ],
+    };
+    const item = unitWargearCosts({ ...squad, weaponSelection: { ranged: ["Storm Bolter", "Cyclone Missile Launcher - Krak"], melee: ["Power Fist"] } })[0];
+    expect(item).toMatchObject({ max: 2, count: 1, total: 10 });
+  });
+
+  it("reads 'up to N', 'cannot be equipped with more than N' and doesn't confuse longer names", () => {
+    const base = { composition: [{ description: "10 models", points: 100 }], compositionIndex: 0, models: [{ name: "Model", W: 1 }], melee: [] };
+    const pathfinders = { ...base, compositionText: "10 Pathfinder models", ranged: [w("Pulse carbine"), w("Ion rifle - Standard")],
+      wargearOptions: ["Up to 3 Pathfinders can each have their pulse carbine replaced with one of the following:\n• 1 ion rifle", "Wargear cost: +5 pts per Ion rifle"] };
+    expect(wargearCostItems(pathfinders)[0]).toMatchObject({ max: 3, defaultCount: 1 });
+    const tyrant = { ...base, composition: [{ description: "1 model", points: 200 }], compositionText: "1 model", ranged: [w("Heavy venom cannon")],
+      wargearOptions: [
+        "This model’s talons can be replaced with one of the following:\n• 1 heavy venom cannon",
+        "This model’s whip can be replaced with one of the following:\n• 1 heavy venom cannon*\n*This model cannot be equipped with more than 1 heavy venom cannon.",
+        "Wargear cost: +10 pts per Heavy venom cannon",
+      ] };
+    expect(wargearCostItems(tyrant)[0]).toMatchObject({ max: 1 });
+    const nobz = { ...base, compositionText: "10 Meganobz", ranged: [], melee: [w("Killsaw"), w("Twin Killsaws"), w("Power Klaw")],
+      wargearOptions: ["Any number of models can each have their Power Klaw replaced with 1 Killsaw.", "Any number of models can each have their Power Klaw replaced with 1 Twin Killsaws.", "Wargear cost: +5 pts per Killsaw"] };
+    expect(wargearCostItems(nobz)[0]).toMatchObject({ max: 10 });
+  });
+
+  it("takes starting counts from the loadout text", () => {
+    const ravager = {
+      composition: [{ description: "1 model", points: 110 }], compositionIndex: 0, compositionText: "1 model", models: [{ name: "Ravager", W: 11 }],
+      ranged: [w("Dark lance"), w("Disintegrator cannon")], melee: [w("Bladevanes")],
+      wargearOptions: ["Any number of this model’s dark lances can each be replaced with 1 disintegrator cannon.", "Wargear cost: +5 pts per Dark lance"],
+      loadout: "This model is equipped with: 3 dark lances; bladevanes.",
+    };
+    expect(unitPoints(ravager)).toBe(125);
+    const victrix = {
+      composition: [{ description: "3 models", points: 120 }], compositionIndex: 0, compositionText: "3 models", models: [{ name: "Guard", W: 3 }],
+      ranged: [], melee: [w("Master-crafted Power Weapon")],
+      wargearOptions: ["Wargear cost: +15 pts per Banner of Macragge"],
+      loadout: "The Chapter Ancient is equipped with: Banner of Macragge; 1 Master-crafted Power Weapon. Every Victrix Honour Guard is equipped with: 1 Master-crafted Power Weapon.",
+    };
+    expect(unitPoints(victrix)).toBe(135);
   });
 });

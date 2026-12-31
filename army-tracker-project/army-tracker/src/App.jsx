@@ -512,6 +512,13 @@ export default function App() {
     }));
   };
 
+  const setWargearCount = (instId, key, count) => {
+    setArmy((a) => ({
+      ...a,
+      units: a.units.map((u) => (u.instId === instId ? { ...u, wargearCounts: { ...(u.wargearCounts || {}), [key]: count } } : u)),
+    }));
+  };
+
   if (loading) {
     return (
       <div data-theme={theme} className="font-body min-h-screen flex items-center justify-center" style={{ background: "var(--wh-bg)", color: "var(--wh-muted)" }}>
@@ -564,6 +571,7 @@ export default function App() {
           onAddCustomEffect={addCustomEffect}
           onRemoveCustomEffect={removeCustomEffect}
           onToggleWeapon={toggleWeapon}
+          onSetWargearCount={setWargearCount}
           onSetWarlord={setWarlord} />
       ) : (
         <>
@@ -614,6 +622,7 @@ export default function App() {
                         onAddCustomEffect={addCustomEffect}
                         onRemoveCustomEffect={removeCustomEffect}
                         onToggleWeapon={toggleWeapon}
+          onSetWargearCount={setWargearCount}
                         onSetWarlord={setWarlord} />
                     ) : (
                       <div className="h-full flex flex-col items-center justify-center text-center px-6" style={{ color: "var(--wh-dim)" }}>
