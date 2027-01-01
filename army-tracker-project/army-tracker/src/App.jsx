@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Capacitor } from "@capacitor/core";
 import { Loader2, Shield, X } from "lucide-react";
 import { uid } from "./lib/id.js";
@@ -33,6 +33,9 @@ import { RuleSheet } from "./components/shared.jsx";
 import { indexCatalogRules } from "./lib/rules.js";
 import MyUnits from "./components/MyUnits.jsx";
 import Settings from "./components/Settings.jsx";
+import { loadAgentAccess, saveAgentAccess } from "./lib/agentAccess.js";
+import { onAgentChange } from "./lib/agentApi.js";
+import { startAgentBridge } from "./lib/agentBridge.js";
 
 const fontCss = `
   @import url('https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap');
@@ -79,6 +82,9 @@ export default function App() {
   const [installingUpdate, setInstallingUpdate] = useState(false);
   const [confirmDialog, setConfirmDialog] = useState(null);
   const [theme, setThemeState] = useState("codex");
+  // AI agent access (Settings → AI agents): off until the owner turns it on.
+  const [agentAccess, setAgentAccess] = useState(null);
+  const [agentNotice, setAgentNotice] = useState(null);
   // Landscape tablets (and wide-enough rotated phones) get a two-pane
   // roster + datasheet split view instead of the datasheet taking over the
   // whole screen. Portrait/narrow layout below this breakpoint is untouched.
@@ -92,6 +98,34 @@ export default function App() {
   useEffect(() => {
     loadTheme().then(setThemeState);
   }, []);
+  // ---- AI agents (lib/agentApi.js) ----
+  // The tools read the app's loaded data through this ref, so they always
+  // see the latest catalog without re-registering on every change.
+  const agentDataRef = useRef({ catalog: [], detachments: [], stratagems: null });
+  agentDataRef.current = { catalog, detachments, stratagems };
+  const activeArmyIdRef = useRef(activeArmyId);
+  activeArmyIdRef.current = activeArmyId;
+  useEffect(() => { loadAgentAccess().then(setAgentAccess); }, []);
+  // Offer the tools only while access is on; turning it off unregisters them.
+  useEffect(() => {
+    if (!agentAccess?.enabled) return undefined;
+    return startAgentBridge(() => agentDataRef.current);
+  }, [agentAccess?.enabled]);
+  // An agent wrote straight to storage: pull the change onto the screen and
+  // say what it did, so nothing changes behind the owner's back.
+  useEffect(() => onAgentChange(async (change) => {
+    setArmies(await loadArmyIndex());
+    setAgentAccess(await loadAgentAccess());
+    if (change.armyId && change.armyId === activeArmyIdRef.current) {
+      const loaded = await loadArmy(change.armyId);
+      if (loaded) setArmy({ ...loaded, units: refreshUnits(loaded.units, agentDataRef.current.catalog) });
+    }
+    setAgentNotice(`AI agent ${change.summary}${change.armyName && !change.summary.includes(change.armyName) ? ` in "${change.armyName}"` : ""}.`);
+  }), []);
+  const handleSetAgentAccess = async (next) => {
+    setAgentAccess(await saveAgentAccess(next));
+  };
+
   const handleSetTheme = (id) => {
     setThemeState(id);
     saveTheme(id);
@@ -564,6 +598,12 @@ export default function App() {
           <button onClick={() => setUpdateNotice(null)} className="shrink-0 active:opacity-70" style={{ color: "#D9C48A" }}><X size={14} /></button>
         </div>
       )}
+      {agentNotice && (
+        <div className="flex items-center justify-center gap-2 px-4 py-2 fs11 text-center" style={{ background: "#1B2233", color: "#A9BCE0" }}>
+          <span>{agentNotice}</span>
+          <button onClick={() => setAgentNotice(null)} className="shrink-0 active:opacity-70" style={{ color: "#A9BCE0" }}><X size={14} /></button>
+        </div>
+      )}
       {appUpdate && (
         <div className="flex items-center justify-center gap-3 px-4 py-2 fs11 text-center" style={{ background: "#132A1F", color: "#8AD9A8" }}>
           <span>App update available.</span>
@@ -684,7 +724,8 @@ export default function App() {
             <Settings meta={meta} onCheckRulesUpdate={handleCheckRulesUpdate}
               appUpdate={appUpdate} installingUpdate={installingUpdate}
               onCheckAppUpdate={handleCheckAppUpdate} onInstallUpdate={handleInstallUpdate}
-              theme={theme} onSetTheme={handleSetTheme} catalog={catalog} />
+              theme={theme} onSetTheme={handleSetTheme} catalog={catalog}
+              armies={armies} agentAccess={agentAccess} onSetAgentAccess={handleSetAgentAccess} />
           )}
 
           <BottomNav tab={tab} onChange={changeTab} />

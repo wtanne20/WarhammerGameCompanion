@@ -216,6 +216,51 @@ function ExportImagesRow({ catalog }) {
   );
 }
 
+function Toggle({ on, onChange, label }) {
+  return (
+    <button role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)}
+      className="relative shrink-0 active:opacity-70" style={{ width: 40, height: 22, borderRadius: 11, background: on ? "var(--wh-accent)" : "var(--wh-border)" }}>
+      <span className="absolute" style={{ top: 3, left: on ? 21 : 3, width: 16, height: 16, borderRadius: 8, background: "var(--wh-text)", transition: "left 120ms" }} />
+    </button>
+  );
+}
+
+// Which armies AI agents may change (lib/agentAccess.js). Agents can read
+// every army, owned unit and rule, but only edit the armies ticked here.
+function AgentAccessSection({ armies = [], agentAccess, onSetAgentAccess }) {
+  if (!agentAccess) return null;
+  const set = (patch) => onSetAgentAccess({ ...agentAccess, ...patch });
+  const editable = new Set(agentAccess.editableArmyIds);
+  const toggleArmy = (id) => set({ editableArmyIds: editable.has(id) ? agentAccess.editableArmyIds.filter((x) => x !== id) : [...agentAccess.editableArmyIds, id] });
+  return (
+    <>
+      <Row label="Allow AI agents"
+        description="Lets AI agents in your browser read your armies, owned units and the rules, and build the armies you pick below. Agents can never change your owned units or delete armies."
+        right={<Toggle label="Allow AI agents" on={agentAccess.enabled} onChange={(enabled) => set({ enabled })} />} />
+      {agentAccess.enabled && (
+        <>
+          <Row label="Create new armies"
+            description="Agents can start new armies. Each one they make is editable by them until you untick it."
+            right={<Toggle label="Agents can create armies" on={agentAccess.allowCreate} onChange={(allowCreate) => set({ allowCreate })} />} />
+          <div style={{ background: "var(--wh-surface)" }}>
+            <div className="px-4 pt-3 pb-1 font-display uppercase tracking-wide text-sm">Armies agents can edit</div>
+            {armies.length === 0 && <div className="px-4 pb-3 fs11" style={{ color: "var(--wh-muted)" }}>No armies yet.</div>}
+            {armies.map((a) => (
+              <label key={a.id} className="flex items-center justify-between gap-3 px-4 py-2.5 cursor-pointer active:opacity-70">
+                <span className="min-w-0 truncate text-sm">{a.name}<span className="fs11 ml-2" style={{ color: "var(--wh-dim)" }}>{a.faction || ""}</span></span>
+                <input type="checkbox" checked={editable.has(a.id)} onChange={() => toggleArmy(a.id)} style={{ accentColor: "var(--wh-accent)", width: 18, height: 18 }} />
+              </label>
+            ))}
+            <div className="px-4 pb-3 pt-1 fs11" style={{ color: "var(--wh-dim)" }}>
+              Unticked armies are read-only to agents. Works with browsers that support WebMCP, and with agents that run scripts in this page (<code>window.armyTracker.agent</code>).
+            </div>
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
 function SettingsSection({ title, children }) {
   return (
     <section className="px-4 pt-6">
@@ -225,7 +270,7 @@ function SettingsSection({ title, children }) {
   );
 }
 
-export default function Settings({ meta, onCheckRulesUpdate, appUpdate, installingUpdate, onCheckAppUpdate, onInstallUpdate, theme, onSetTheme, catalog = [] }) {
+export default function Settings({ meta, onCheckRulesUpdate, appUpdate, installingUpdate, onCheckAppUpdate, onInstallUpdate, theme, onSetTheme, catalog = [], armies = [], agentAccess = null, onSetAgentAccess = () => {} }) {
   return (
     <div className="pb-24 max-w-xl mx-auto">
       <header className="sticky top-0 z-10 px-5 pt-6 pb-4 border-b" style={{ background: "var(--wh-bg)", borderColor: "var(--wh-border)" }}>
@@ -241,6 +286,10 @@ export default function Settings({ meta, onCheckRulesUpdate, appUpdate, installi
 
       <SettingsSection title="Appearance">
         <ThemePicker theme={theme} onSetTheme={onSetTheme} />
+      </SettingsSection>
+
+      <SettingsSection title="AI agents">
+        <AgentAccessSection armies={armies} agentAccess={agentAccess} onSetAgentAccess={onSetAgentAccess} />
       </SettingsSection>
 
       <SettingsSection title="Export">
