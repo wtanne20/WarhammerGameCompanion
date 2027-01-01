@@ -17,6 +17,7 @@
 
 import { uid } from "./id.js";
 import { armyPoints, armyEnhancementPoints, refreshUnits } from "./catalog.js";
+import { forgetArmyGrant } from "./agentAccess.js";
 
 const INDEX_KEY = "armies:index";
 const ACTIVE_KEY = "active-army";
@@ -115,6 +116,8 @@ export async function deleteArmy(id) {
   try { await window.storage.delete(armyKey(id)); } catch { /* best effort */ }
   if ((await getActiveArmyId()) === id) await setActiveArmyId(null);
   await Promise.all((army?.units || []).map((u) => deleteUnitPhoto(u.instId)));
+  // A deleted army's agent grant goes with it.
+  try { await forgetArmyGrant(id); } catch { /* best effort */ }
 }
 
 export async function loadArmy(id) {

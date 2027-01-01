@@ -88,6 +88,9 @@ The UI is split across `src/App.jsx` and the components in `src/components/`. Th
 | `remoteData.js` | On-open check for newer rules data (native app only) |
 | `appUpdate.js` | On-open check for a newer Android build via GitHub Releases API (native app only) |
 | `collection.js` | Collection tracking (owned units) |
+| `agentApi.js` | Tools for AI agents (read armies/owned units/rules, build armies). The only place agent permissions are enforced — see "AI agent API" below |
+| `agentAccess.js` | The owner's agent grant (`agent-access` key): on/off, may-create, which armies are editable |
+| `agentBridge.js` | Offers the agent tools via WebMCP (`window.toolManager` / older `navigator.modelContext`) and `window.armyTracker.agent`, only while access is on |
 | `coreRules.js`, `rules.js`, `detachments.js`, `stratagems.js`, `dispositions.js`, `primary.js`, `secondaries.js`, `missionText.js` | Rules data accessors |
 | `keywordDictionary.js` | Keyword dictionary data + helpers |
 | `weaponAbilities.js` | Weapon ability parsing and display |
@@ -117,6 +120,17 @@ Two separate on-open checks, both gated on `Capacitor.isNativePlatform()` (no-op
 - **Rules data** (`remoteData.js`) — the catalog/detachments/stratagems/dispositions JSON bundled into the APK is frozen at build time, but `scripts/sync-data.mjs` keeps the GitHub Pages deploy current independently (weekly, `.github/workflows/sync-data.yml`). On each native app open, `App.jsx`'s boot effect compares the live deploy's `meta.json` `syncedAt` against what's loaded; if newer, it pulls the rest down, caches it via `window.storage` (so it survives to the next launch even offline), and feeds it through the existing `checkForDataUpdate`/`updateNotice` banner. The cache is read transparently by `fetchCatalog()`/`fetchDetachments()`/`fetchStratagems()`/`fetchDispositions()` themselves (via `getCachedRemote()`), so components that fetch independently of `App.jsx`'s boot sequence — e.g. `GameTracker.jsx` calling `fetchDispositions()` — pick up cached fresher data too, no wiring needed on their end.
 - **App binary** (`appUpdate.js`) — checks the GitHub Releases API for a newer `android-build-*` tag than the installed `versionCode` (see the release pipeline above), and if found, shows a banner to download and install it. This can only ever prompt the system installer, never silently self-update — Android requires a user tap for any app outside the Play Store.
 
+### AI agent API (`src/lib/agentApi.js`, `agentAccess.js`, `agentBridge.js`)
+
+Lets AI agents in the browser work in the app. There's no backend, so the tools run in the page against `window.storage`, exposed two ways by `agentBridge.js`: WebMCP (browsers with a built-in agent discover them) and `window.armyTracker.agent` (`tools` list + `await call(name, input)` → `{ ok, result | error, code }`) for agents that run script in the tab.
+
+Rules, all enforced in `callAgentTool`, which re-reads the grant on every call:
+- Off by default. The owner turns it on in Settings → AI agents; nothing is registered until then, and turning it off unregisters everything.
+- Every army, owned unit and rule is readable. Only armies the owner ticks (plus armies an agent created, if "Create new armies" is on) are editable; every write tool checks `canAgentEditArmy` first.
+- Owned units (`owned-units`) are read-only: no tool writes them (a test asserts no `owned*` key is written). No tool deletes armies.
+- Tools reuse the app's own rules (faction match, detachment DP budget and tag clashes, leader eligibility via `canLead`/`canBeLedBy`, enhancement eligibility and cap, warlord = Characters).
+- After a write, `onAgentChange` fires; `App.jsx` reloads the army list and open army from storage and shows a banner saying what the agent did.
+
 ### Styling
 
 Tailwind v4 utility classes are combined with inline `style` props for the dark, poster-like "Codex" aesthetic (near-black background, faction accent colors via `FACTION_ACCENT`, condensed display font for headers). Fonts (`Oswald`, `IBM Plex Sans`) are loaded via a Google Fonts `@import` injected in a `<style>` tag inside `App`, not in `index.css`.
@@ -132,7 +146,8 @@ All of the following are implemented and shipped:
 - Doctrine reference (11th edition faction doctrines)
 - **Multi-select army list** (long-press → Duplicate/Delete/Share) — newest feature
 - Android status bar hidden while app is open
-- Tests: vitest, 60 passing (`npm test`). Synthetic fixtures, not live data.
+- AI agent API (Settings → AI agents): agents can read everything and edit only the armies the owner picks; owned units read-only
+- Tests: vitest, 186 passing (`npm test`). Synthetic fixtures, not live data.
 
 ## Conventions & preferences
 
