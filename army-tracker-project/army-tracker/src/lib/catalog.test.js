@@ -146,6 +146,34 @@ describe("unitModels (composition-text parsing)", () => {
     expect(models).toHaveLength(3);
     expect(models.every((m) => m.name === "Weird Model" && m.W === 4)).toBe(true);
   });
+
+  it("gives an Aspect Exarch its own Wounds (Dark Reapers: 1x2W + 4x1W)", () => {
+    const reapers = {
+      compositionIndex: 0,
+      composition: [{ description: "5 models", points: 95 }, { description: "6-10 models", points: 200 }],
+      compositionText: "1 Dark Reaper Exarch, 4-9 Dark Reapers",
+      models: [{ name: "Dark Reaper Exarch", W: 2 }, { name: "Dark Reaper", W: 1 }],
+    };
+    expect(unitModels(reapers).map((m) => m.W)).toEqual([2, 1, 1, 1, 1]);
+    expect(maxWounds(reapers)).toBe(6);
+  });
+
+  it("matches -men plurals and gives an unnamed line the one unclaimed profile", () => {
+    const squad = {
+      compositionIndex: 0,
+      composition: [{ description: "5 models", points: 60 }],
+      compositionText: "1 Cadian Commander, 4 Cadian Veteran Guardsmen",
+      models: [{ name: "Cadian Commander", W: 3 }, { name: "Cadian Veteran Guardsman", W: 1 }],
+    };
+    expect(unitModels(squad).map((m) => m.W)).toEqual([3, 1, 1, 1, 1]);
+    const lesk = {
+      compositionIndex: 0,
+      composition: [{ description: "5 models", points: 90 }],
+      compositionText: '1 Minka Lesk - <span class="kwb">EPIC</span> <span class="kwb">HERO</span>, 4 Lesk’s Heroes',
+      models: [{ name: "MINKA LESK", W: 3 }, { name: "LESK’S VETERANS", W: 2 }],
+    };
+    expect(unitModels(lesk).map((m) => m.W)).toEqual([3, 2, 2, 2, 2]);
+  });
 });
 
 describe("wounds math", () => {

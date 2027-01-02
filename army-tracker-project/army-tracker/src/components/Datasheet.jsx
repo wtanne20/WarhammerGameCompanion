@@ -117,7 +117,7 @@ export default function Datasheet({
       <div className="px-4 py-3" style={{ background: "var(--wh-surface)" }}>
         <div className="flex items-center justify-between gap-2">
           <span className="fs11 uppercase tracking-widest" style={{ color: "var(--wh-muted)" }}>Composition</span>
-          {unit.compositionText && <span className="fs10 text-right" style={{ color: "var(--wh-dim)" }}>{unit.compositionText}</span>}
+          {unit.compositionText && <span className="fs10 text-right" style={{ color: "var(--wh-dim)" }}>{unit.compositionText.replace(/<[^>]+>/g, "")}</span>}
         </div>
         {editing && unit.composition.length > 1 ? (
           <div className="flex flex-wrap gap-2 mt-3">

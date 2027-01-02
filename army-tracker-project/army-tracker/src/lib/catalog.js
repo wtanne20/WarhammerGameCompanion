@@ -144,7 +144,8 @@ export function assignEnhancement(units, enhancementId, characterInstId) {
 // profiles, with the chosen composition's total ("10 models") deciding how
 // many of each ranged entry there are. Falls back to N copies of the first
 // profile when the text can't be read.
-const modelKey = (s) => (s || "").toLowerCase().replace(/<[^>]+>/g, "").replace(/[^a-z0-9]+/g, " ").trim().replace(/s\b/g, "");
+const modelKey = (s) => (s || "").toLowerCase().replace(/<[^>]+>/g, "").replace(/['’]/g, "").replace(/[^a-z0-9]+/g, " ").trim()
+  .replace(/men\b/g, "man").replace(/s\b/g, "");
 
 export function unitModels(unit) {
   const opt = compositionOption(unit);
@@ -161,9 +162,16 @@ export function unitModels(unit) {
     const key = modelKey(m[3]);
     const profile = profiles.find((p) => modelKey(p.name) === key)
       || profiles.find((p) => key.startsWith(modelKey(p.name)) || modelKey(p.name).startsWith(key));
-    return { name: profile?.name || m[3], W: Number(profile?.W) || fallbackW, min: +m[1], max: m[2] ? +m[2] : +m[1] };
+    return { name: profile?.name || m[3], profile, W: Number(profile?.W) || fallbackW, min: +m[1], max: m[2] ? +m[2] : +m[1] };
   });
   if (entries.length === 0 || entries.some((e) => !e)) return fallback();
+  // A line whose name matches no profile ("4 Lesk's Heroes" against a
+  // "Lesk's Veterans" profile) takes the one profile no other line claimed.
+  const unmatched = entries.filter((e) => !e.profile);
+  const unclaimed = profiles.filter((p) => !entries.some((e) => e.profile === p));
+  if (unmatched.length === 1 && unclaimed.length === 1) {
+    Object.assign(unmatched[0], { name: unclaimed[0].name, W: Number(unclaimed[0].W) || fallbackW });
+  }
 
   const counts = entries.map((e) => e.min);
   let left = total - counts.reduce((x, y) => x + y, 0);
