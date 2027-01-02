@@ -147,13 +147,62 @@ export function assignEnhancement(units, enhancementId, characterInstId) {
 const modelKey = (s) => (s || "").toLowerCase().replace(/<[^>]+>/g, "").replace(/['’]/g, "").replace(/[^a-z0-9]+/g, " ").trim()
   .replace(/men\b/g, "man").replace(/s\b/g, "");
 
-export function unitModels(unit) {
+function modelTotal(unit) {
   const opt = compositionOption(unit);
   const parsedTotal = opt ? parseInt(opt.description, 10) : NaN;
-  const total = Number.isFinite(parsedTotal) && parsedTotal > 0 ? parsedTotal : 1;
+  return Number.isFinite(parsedTotal) && parsedTotal > 0 ? parsedTotal : 1;
+}
+
+// Profiles with distinct Wounds, in datasheet order, deduplicated by name.
+function woundProfiles(unit) {
+  const seen = new Set();
+  return (unit.models || []).filter((p) => !seen.has(p.name) && seen.add(p.name));
+}
+
+// The player's own count of each model profile (unit.modelCounts,
+// { [profileName]: n }), used only when it adds up to the chosen size.
+function chosenModels(unit, total) {
+  const counts = unit.modelCounts;
+  if (!counts) return null;
+  const profiles = woundProfiles(unit);
+  const sum = profiles.reduce((s, p) => s + (counts[p.name] || 0), 0);
+  if (sum !== total) return null;
+  return profiles.flatMap((p) => Array.from({ length: counts[p.name] || 0 }, () => ({ name: p.name, W: Number(p.W) || 1 })));
+}
+
+// Units whose datasheet leaves the mix of models to the player (Kill Teams
+// that take Gravis or Terminator veterans, a Grenadier Squad with or without
+// a Heavy Weapons Team, Headtakers with Hunting Wolves): the composition
+// text can't say how many of each there are, so the datasheet lets the
+// player set it. Only offered when the profiles' Wounds differ.
+export function modelMixEditable(unit) {
+  const profiles = woundProfiles(unit);
+  if (new Set(profiles.map((p) => Number(p.W) || 1)).size < 2) return false;
+  return parsedModels(unit, modelTotal(unit)) === null;
+}
+
+// One row per profile with how many of it the unit has now, for the mix
+// editor.
+export function modelMix(unit) {
+  const models = unitModels(unit);
+  return woundProfiles(unit).map((p) => ({ name: p.name, W: Number(p.W) || 1, count: models.filter((m) => m.name === p.name).length }));
+}
+
+export function unitModels(unit) {
+  const total = modelTotal(unit);
+  const parsed = parsedModels(unit, total);
+  if (parsed) return parsed;
+  const profiles = unit.models || [];
+  return chosenModels(unit, total)
+    || Array.from({ length: total }, () => ({ name: profiles[0]?.name || unit.name, W: Number(profiles[0]?.W) || 1 }));
+}
+
+// Reads compositionText into models, or null when it can't be matched to
+// the chosen size.
+function parsedModels(unit, total) {
   const profiles = unit.models || [];
   const fallbackW = Number(profiles[0]?.W) || 1;
-  const fallback = () => Array.from({ length: total }, () => ({ name: profiles[0]?.name || unit.name, W: fallbackW }));
+  const fallback = () => null;
 
   const text = (unit.compositionText || "").replace(/<[^>]+>/g, "");
   const entries = text.split(/,\s*(?=\d)/).map((part) => {
@@ -222,7 +271,7 @@ export function currentWounds(unit) {
 // actually about *this instance*, not the datasheet.
 const INSTANCE_FIELDS = [
   "instId", "compositionIndex", "photo", "leaderInstId", "supportInstId", "enhancementId", "enhancementPoints",
-  "woundsRemaining", "customEffects", "weaponSelection", "wargearCounts",
+  "woundsRemaining", "customEffects", "weaponSelection", "wargearCounts", "modelCounts",
 ];
 
 // Catalog ids aren't forever stable — switching data sources (or a source
