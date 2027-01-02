@@ -501,7 +501,13 @@ function build40kdcCatalog(ds, wahapediaCatalog, preferWahapediaNumbers) {
         name: p.name, M: p.M, T: p.T, Sv: p.Sv, invSv: p.invuln_sv ?? null,
         W: p.W, Ld: p.Ld, OC: p.OC, baseSize: formatBaseSize(u.raw.base_size_mm),
       })),
-      compositionText: composition.map((c) => c.description).join(", "),
+      // Wahapedia lists the unit's models line by line ("1 Dark Reaper
+      // Exarch, 4-9 Dark Reapers"), which is what unitModels() in
+      // src/lib/catalog.js reads to give each model its own Wounds. 40kdc
+      // only has the points brackets ("5 models, 6-10 models"), so a unit
+      // with a 2-wound Exarch and 1-wound Aspect Warriors would otherwise be
+      // tracked as ten 2-wound models.
+      compositionText: enrichment.compositionText || composition.map((c) => c.description).join(", "),
       composition,
       ranged: weapons.filter((w) => w.ranged).map(({ ranged, ...w }) => w),
       melee: weapons.filter((w) => !w.ranged).map(({ ranged, ...w }) => w),

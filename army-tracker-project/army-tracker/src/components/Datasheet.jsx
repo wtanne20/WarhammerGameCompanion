@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ChevronLeft, Trash2, Shield, Swords, Camera, Check, SlidersHorizontal, Minus, Plus } from "lucide-react";
-import { factionAccent, unitPoints, compositionOption, selectedWeapons, unitWargearCosts, weaponCostKey } from "../lib/catalog.js";
+import { factionAccent, unitPoints, compositionOption, selectedWeapons, unitWargearCosts, weaponCostKey, modelMixEditable, modelMix } from "../lib/catalog.js";
 import { showRule, coreAbilityRule, lookupRule } from "../lib/rules.js";
 import { Placeholder, UnitPhoto, SectionLabel, WeaponTable, WeaponCostChip, ProfileStats, WoundTracker, AbilityText, RuleTerm, SourceLink } from "./shared.jsx";
 import { unitSourceUrl, coreRulesUrl } from "../lib/sources.js";
@@ -54,6 +54,44 @@ function CostStepper({ item, onSetCount }) {
   );
 }
 
+// For units whose datasheet leaves the mix to the player (a Kill Team's
+// Gravis Veterans, a Grenadier Squad's Heavy Weapons Team): how many of each
+// model profile, so each gets its own Wounds in the tracker. The first
+// profile takes whatever the others leave, so the total always matches the
+// chosen unit size.
+function ModelMix({ unit, onChange }) {
+  const mix = modelMix(unit);
+  const total = mix.reduce((s, m) => s + m.count, 0);
+  const set = (i, n) => {
+    const counts = Object.fromEntries(mix.map((m) => [m.name, m.count]));
+    counts[mix[i].name] = n;
+    counts[mix[0].name] = total - mix.slice(1).reduce((s, m, j) => s + (j + 1 === i ? n : m.count), 0);
+    onChange(counts);
+  };
+  const btn = { width: 26, height: 26, background: "var(--wh-bg)", color: "var(--wh-text)" };
+  return (
+    <div className="mt-3">
+      <div className="fs11 uppercase tracking-widest" style={{ color: "var(--wh-muted)" }}>Models in this unit</div>
+      {mix.map((m, i) => (
+        <div key={m.name} className="flex items-center gap-2 mt-1.5 text-sm">
+          <span className="flex-1 leading-snug" style={{ color: "var(--wh-text-body)" }}>{m.name} <span style={{ color: "var(--wh-dim)" }}>· {m.W}W</span></span>
+          {i === 0 ? (
+            <span className="font-display text-sm tnum text-center" style={{ minWidth: 16, marginRight: 32 }}>{m.count}</span>
+          ) : (
+            <span className="shrink-0 flex items-center gap-1.5">
+              <button aria-label={`Fewer ${m.name}`} onClick={() => set(i, m.count - 1)} disabled={m.count <= 0}
+                className="flex items-center justify-center disabled:opacity-40" style={btn}><Minus size={14} /></button>
+              <span className="font-display text-sm tnum text-center" style={{ minWidth: 16 }}>{m.count}</span>
+              <button aria-label={`More ${m.name}`} onClick={() => set(i, m.count + 1)} disabled={mix[0].count <= 0}
+                className="flex items-center justify-center disabled:opacity-40" style={btn}><Plus size={14} /></button>
+            </span>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function OtherWargear({ items, accent, onSetCount }) {
   if (items.length === 0) return null;
   return (
@@ -76,7 +114,7 @@ function OtherWargear({ items, accent, onSetCount }) {
 }
 
 export default function Datasheet({
-  unit, armyUnits, detachment, editing = true, army, onBack, onRemove, onComposition, onPhoto, onWounds,
+  unit, armyUnits, detachment, editing = true, army, onBack, onRemove, onComposition, onPhoto, onWounds, onModelCounts,
   onSetLeader, onSetEnhancement, onAddCustomEffect, onRemoveCustomEffect, onToggleWeapon, onSetWarlord, onSetWargearCount,
 }) {
   const accent = factionAccent(unit.faction);
@@ -115,9 +153,9 @@ export default function Datasheet({
   const composition = unit.composition && unit.composition.length > 0 && (
     <div className="px-3 pt-4">
       <div className="px-4 py-3" style={{ background: "var(--wh-surface)" }}>
-        <div className="flex items-center justify-between gap-2">
-          <span className="fs11 uppercase tracking-widest" style={{ color: "var(--wh-muted)" }}>Composition</span>
-          {unit.compositionText && <span className="fs10 text-right" style={{ color: "var(--wh-dim)" }}>{unit.compositionText}</span>}
+        <div className="flex items-baseline justify-between gap-3">
+          <span className="fs11 uppercase tracking-widest shrink-0" style={{ color: "var(--wh-muted)" }}>Composition</span>
+          {unit.compositionText && <span className="fs10 text-right" style={{ color: "var(--wh-dim)" }}>{unit.compositionText.replace(/<[^>]+>/g, "")}</span>}
         </div>
         {editing && unit.composition.length > 1 ? (
           <div className="flex flex-wrap gap-2 mt-3">
@@ -137,6 +175,9 @@ export default function Datasheet({
             <span className="font-display text-lg">{selectedComposition.description}</span>
             <span className="font-display text-lg tnum" style={{ color: "var(--wh-accent-gold)" }}>{selectedComposition.points} pts</span>
           </div>
+        )}
+        {editing && onModelCounts && modelMixEditable(unit) && (
+          <ModelMix unit={unit} onChange={(counts) => onModelCounts(unit.instId, counts)} />
         )}
         {wargearTotal > 0 && (
           <div className="fs11 mt-2" style={{ color: "var(--wh-muted)" }}>
