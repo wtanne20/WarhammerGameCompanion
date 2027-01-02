@@ -7,6 +7,8 @@ import {
   unitModels,
   maxWounds,
   modelWounds,
+  modelMixEditable,
+  modelMix,
   currentWounds,
   refreshUnits,
   isSupportUnit,
@@ -145,6 +147,34 @@ describe("unitModels (composition-text parsing)", () => {
     const models = unitModels(UNPARSEABLE);
     expect(models).toHaveLength(3);
     expect(models.every((m) => m.name === "Weird Model" && m.W === 4)).toBe(true);
+  });
+
+  it("gives an Aspect Exarch its own Wounds (Dark Reapers: 1x2W + 4x1W)", () => {
+    const reapers = {
+      compositionIndex: 0,
+      composition: [{ description: "5 models", points: 95 }, { description: "6-10 models", points: 200 }],
+      compositionText: "1 Dark Reaper Exarch, 4-9 Dark Reapers",
+      models: [{ name: "Dark Reaper Exarch", W: 2 }, { name: "Dark Reaper", W: 1 }],
+    };
+    expect(unitModels(reapers).map((m) => m.W)).toEqual([2, 1, 1, 1, 1]);
+    expect(maxWounds(reapers)).toBe(6);
+  });
+
+  it("matches -men plurals and gives an unnamed line the one unclaimed profile", () => {
+    const squad = {
+      compositionIndex: 0,
+      composition: [{ description: "5 models", points: 60 }],
+      compositionText: "1 Cadian Commander, 4 Cadian Veteran Guardsmen",
+      models: [{ name: "Cadian Commander", W: 3 }, { name: "Cadian Veteran Guardsman", W: 1 }],
+    };
+    expect(unitModels(squad).map((m) => m.W)).toEqual([3, 1, 1, 1, 1]);
+    const lesk = {
+      compositionIndex: 0,
+      composition: [{ description: "5 models", points: 90 }],
+      compositionText: '1 Minka Lesk - <span class="kwb">EPIC</span> <span class="kwb">HERO</span>, 4 Lesk’s Heroes',
+      models: [{ name: "MINKA LESK", W: 3 }, { name: "LESK’S VETERANS", W: 2 }],
+    };
+    expect(unitModels(lesk).map((m) => m.W)).toEqual([3, 2, 2, 2, 2]);
   });
 });
 
@@ -503,5 +533,41 @@ describe("wargear costs", () => {
     };
     expect(defaultWeaponSelection(valiant).ranged).toContain("Multi-melta");
     expect(unitPoints(valiant)).toBe(185);
+  });
+});
+
+describe("player-set model mix", () => {
+  const killTeam = {
+    compositionIndex: 0,
+    composition: [{ description: "5 models", points: 110 }, { description: "10 models", points: 210 }],
+    compositionText: "1 Xenophase Veteran model, 1 Kill Team Sergeant model, 1-2 Veteran models, 1-2 Gravis Veteran models, 1-2 Other Veteran models, 1-2 More Veteran models",
+    models: [{ name: "Deathwatch Veteran", W: 2 }, { name: "Gravis Veteran", W: 3 }],
+  };
+
+  it("is offered only when the text can't say the mix and the Wounds differ", () => {
+    expect(modelMixEditable(killTeam)).toBe(true);
+    expect(modelMixEditable(INTERCESSORS)).toBe(false);
+    expect(modelMixEditable({ ...killTeam, models: [{ name: "A", W: 2 }, { name: "B", W: 2 }] })).toBe(false);
+  });
+
+  it("uses the player's counts when they add up to the unit size", () => {
+    const u = { ...killTeam, modelCounts: { "Deathwatch Veteran": 3, "Gravis Veteran": 2 } };
+    expect(unitModels(u).map((m) => m.W)).toEqual([2, 2, 2, 3, 3]);
+    expect(maxWounds(u)).toBe(12);
+    expect(modelMix(u)).toEqual([
+      { name: "Deathwatch Veteran", W: 2, count: 3 },
+      { name: "Gravis Veteran", W: 3, count: 2 },
+    ]);
+  });
+
+  it("ignores counts that don't add up to the unit size", () => {
+    const u = { ...killTeam, modelCounts: { "Deathwatch Veteran": 7, "Gravis Veteran": 3 } };
+    expect(unitModels(u).map((m) => m.W)).toEqual([2, 2, 2, 2, 2]);
+  });
+
+  it("lets the text decide when it fully fixes the mix (10 models: 2 of every 1-2 line)", () => {
+    const u = { ...killTeam, compositionIndex: 1, modelCounts: { "Deathwatch Veteran": 3, "Gravis Veteran": 2 } };
+    expect(modelMixEditable(u)).toBe(false);
+    expect(unitModels(u).filter((m) => m.W === 3)).toHaveLength(2);
   });
 });

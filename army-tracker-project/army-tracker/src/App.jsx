@@ -429,6 +429,9 @@ export default function App() {
   const setComposition = (instId, index) => {
     setArmy((a) => ({ ...a, units: a.units.map((u) => (u.instId === instId ? { ...u, compositionIndex: index } : u)) }));
   };
+  const setModelCounts = (instId, modelCounts) => {
+    setArmy((a) => ({ ...a, units: a.units.map((u) => (u.instId === instId ? { ...u, modelCounts } : u)) }));
+  };
   const setPhoto = async (instId, dataUrl) => {
     // Save first and only show the photo once it's stored, so a failed save
     // (localStorage full) is reported by PhotoFlow instead of the photo
@@ -599,6 +602,7 @@ export default function App() {
           onComposition={(index) => setComposition(selectedUnit.instId, index)}
           onPhoto={(url) => setPhoto(selectedUnit.instId, url)}
           onWounds={setWounds}
+          onModelCounts={setModelCounts}
           onSetLeader={setLeader}
           onSetEnhancement={setEnhancement}
           onAddCustomEffect={addCustomEffect}
@@ -651,6 +655,7 @@ export default function App() {
                         onComposition={(index) => setComposition(selectedUnit.instId, index)}
                         onPhoto={(url) => setPhoto(selectedUnit.instId, url)}
                         onWounds={setWounds}
+          onModelCounts={setModelCounts}
                         onSetLeader={setLeader}
                         onSetEnhancement={setEnhancement}
                         onAddCustomEffect={addCustomEffect}
